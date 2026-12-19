@@ -12,6 +12,18 @@ public enum LaunchMode
 
     /// <summary><c>/c</c>, <c>/c:&lt;hwnd&gt;</c> or no arguments — settings dialog.</summary>
     Config,
+
+    /// <summary>No arguments, and the program is named …Setup.exe: install or upgrade.</summary>
+    Setup,
+
+    /// <summary><c>/install-files</c>: the part of installing that runs as administrator.</summary>
+    InstallFiles,
+
+    /// <summary><c>/uninstall</c>: started from Windows' "Installed apps" list.</summary>
+    Uninstall,
+
+    /// <summary><c>/uninstall-files</c>: the part of uninstalling that runs as administrator.</summary>
+    UninstallFiles,
 }
 
 /// <param name="Mode">What Windows asked the screensaver to do.</param>
@@ -27,13 +39,21 @@ public readonly record struct LaunchArgs(LaunchMode Mode, nint WindowHandle)
 /// </summary>
 public static class LaunchArgsParser
 {
-    public static LaunchArgs Parse(IReadOnlyList<string> args)
+    /// <param name="args">The command line.</param>
+    /// <param name="programPath">This program's own file; the setup program is recognized by its name.</param>
+    public static LaunchArgs Parse(IReadOnlyList<string> args, string? programPath = null)
     {
         ArgumentNullException.ThrowIfNull(args);
         if (args.Count == 0)
-            return new LaunchArgs(LaunchMode.Config, 0);
+            return new LaunchArgs(IsSetupProgram(programPath) ? LaunchMode.Setup : LaunchMode.Config, 0);
 
         string first = args[0].Trim();
+        switch (first.ToLowerInvariant())
+        {
+            case "/install-files": return new LaunchArgs(LaunchMode.InstallFiles, 0);
+            case "/uninstall": return new LaunchArgs(LaunchMode.Uninstall, 0);
+            case "/uninstall-files": return new LaunchArgs(LaunchMode.UninstallFiles, 0);
+        }
         if (first.Length < 2 || (first[0] != '/' && first[0] != '-'))
             return new LaunchArgs(LaunchMode.Config, 0);
 
@@ -53,6 +73,12 @@ public static class LaunchArgsParser
 
         return new LaunchArgs(mode, ParseHandle(handleText));
     }
+
+    /// <summary>Browsers rename repeat downloads ("…Setup (1).exe"), so look for the word anywhere in the name.</summary>
+    private static bool IsSetupProgram(string? path) =>
+        path is not null
+        && Path.GetExtension(path).Equals(".exe", StringComparison.OrdinalIgnoreCase)
+        && Path.GetFileName(path).Contains("Setup", StringComparison.OrdinalIgnoreCase);
 
     private static nint ParseHandle(string text) =>
         long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out long value) ? (nint)value : 0;

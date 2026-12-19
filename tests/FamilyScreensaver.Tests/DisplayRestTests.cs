@@ -27,4 +27,16 @@ public class DisplayRestTests
         Assert.False(DisplayRest.ShouldRest(60 * Min, timeout, interactive: false, keepAwake: true)); // Q
         Assert.False(DisplayRest.ShouldRest(60 * Min, null, interactive: false, keepAwake: false));   // "never"
     }
+
+    [Fact]
+    public void TurnsTheDisplayOff_OnlyAtItsOwnTimeout_WhenNothingNeedsIt()
+    {
+        TimeSpan? displayOff = 10 * Min;
+        Assert.True(DisplayRest.ShouldTurnDisplayOff(10 * Min, displayOff, interactive: false, keepAwake: false, displayRequested: false));
+        Assert.False(DisplayRest.ShouldTurnDisplayOff(9 * Min, displayOff, interactive: false, keepAwake: false, displayRequested: false));
+        Assert.False(DisplayRest.ShouldTurnDisplayOff(60 * Min, displayOff, interactive: false, keepAwake: false, displayRequested: true)); // a video call
+        Assert.False(DisplayRest.ShouldTurnDisplayOff(60 * Min, displayOff, interactive: true, keepAwake: false, displayRequested: false));
+        Assert.False(DisplayRest.ShouldTurnDisplayOff(60 * Min, displayOff, interactive: false, keepAwake: true, displayRequested: false)); // Q
+        Assert.False(DisplayRest.ShouldTurnDisplayOff(60 * Min, null, interactive: false, keepAwake: false, displayRequested: false)); // "never"
+    }
 }

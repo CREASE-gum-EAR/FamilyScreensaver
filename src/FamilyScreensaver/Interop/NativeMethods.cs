@@ -75,6 +75,39 @@ internal static class NativeMethods
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool GetClientRect(IntPtr hWnd, out RECT lpRect);
 
+    private const int MOVEFILE_DELAY_UNTIL_REBOOT = 0x4;
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool MoveFileEx(string existingFileName, string? newFileName, int flags);
+
+    /// <summary>Deletes a file or empty folder at the next restart (needs administrator rights).</summary>
+    public static bool DeleteAtRestart(string path) => MoveFileEx(path, null, MOVEFILE_DELAY_UNTIL_REBOOT);
+
+    private const uint WM_SYSCOMMAND = 0x0112;
+    private const int SC_MONITORPOWER = 0xF170;
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+    /// <summary>
+    /// Turns the monitors off until the next input. Only ever send this to one window of our own:
+    /// broadcasting it makes the monitors flicker.
+    /// </summary>
+    public static bool TurnDisplayOff(IntPtr ownWindow) =>
+        PostMessage(ownWindow, WM_SYSCOMMAND, new IntPtr(SC_MONITORPOWER), new IntPtr(2));
+
+    private const int SystemExecutionState = 16;
+
+    [DllImport("powrprof.dll")]
+    private static extern uint CallNtPowerInformation(int level, IntPtr input, uint inputLength, out uint output, uint outputLength);
+
+    /// <summary>Whether any program is asking Windows to keep the display on. True if unknown, to be safe.</summary>
+    public static bool IsDisplayRequested() =>
+        CallNtPowerInformation(SystemExecutionState, IntPtr.Zero, 0, out uint state, sizeof(uint)) != 0
+        || (state & ES_DISPLAY_REQUIRED) != 0;
+
     public const int WM_POWERBROADCAST = 0x0218;
     public const int PBT_POWERSETTINGCHANGE = 0x8013;
 

@@ -4,6 +4,20 @@ What changed in each version, newest first. Work that hasn't been released yet g
 
 ## Unreleased
 
+## 2026-12-19 Installer & Monitor Timer Fix
+
+### Added
+
+- A setup program that installs the screensaver, offers to upgrade an older version, and adds an uninstaller to Windows' Installed apps.
+
+### Changed
+
+- The screensaver closes when the monitors turn off, instead of pausing until they come back.
+
+### Fixed
+
+- The monitors turn off at the time set in Windows, even when videos have been playing.
+
 ## 2026-12-18 Monitor Power-Off Fix
 
 ### Added

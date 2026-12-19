@@ -11,7 +11,7 @@ A Windows screensaver (`.scr`) that displays family photos and videos from local
 - Fully offline. No network calls, no telemetry.
 - Multiple options for sorting algorithms
 - Interactive mode allows ability to rewind, pause, fast forward scrolling and select an image to make full screen, etc.
-- Only way to exit is to press escape twice
+- The only way for the user to exit is to press escape twice (it also closes itself when the monitors turn off)
 
 ## Tech stack
 
@@ -46,8 +46,8 @@ Windows calls the `.scr` with these args (case-insensitive; may appear as `/c:12
 
 - Only one `/s` instance at a time (named mutex).
 - Hide the cursor in `/s` mode; show it in interactive mode.
-- Set `ES_DISPLAY_REQUIRED` is NOT needed (Windows manages this), but do not block sleep longer than the system would. WPF's `MediaElement` holds display- and system-required while any video plays, so once Windows' idle clock (`GetLastInputInfo`) passes the power plan's display-off time (or sleep time, if shorter; `Core/Input/DisplayRest`), `VideoTileController.Rest` freezes every clip; input resumes them. Q (keep the screen on) and interactive mode never rest. While Windows reports the monitors off (`GUID_CONSOLE_DISPLAY_STATE` via `RegisterPowerSettingNotification`), the whole slideshow pauses (layouts, videos, Rotate) without entering interactive mode, and carries on 5 s after they come back (a network drive may still be reconnecting after standby). It never exits on its own: Esc twice stays the only way out.
-- Build output: `FamilyScreensaver.exe` → post-build copy to `FamilyScreensaver.scr`. Prefer single-file, self-contained publish (`win-x64`) so the `.scr` works when installed to `System32`/`SysWOW64` or right-click → Install.
+- Set `ES_DISPLAY_REQUIRED` is NOT needed (Windows manages this), but do not block sleep longer than the system would. WPF's `MediaElement` holds display- and system-required while any video plays, so once Windows' idle clock (`GetLastInputInfo`) passes the power plan's display-off time (or sleep time, if shorter; `Core/Input/DisplayRest`), `VideoTileController.Rest` freezes every clip; input resumes them. Windows seems to restart its display countdown when the videos let go, so at the next check the app turns the monitors off itself (`SC_MONITORPOWER` posted to one of its own windows; never broadcast it, that makes the monitors flicker), unless another program is asking to keep the display on or the plan's display-off time is "never". Q (keep the screen on) and interactive mode never rest. When Windows reports the monitors off, whoever turned them off (`GUID_CONSOLE_DISPLAY_STATE` via `RegisterPowerSettingNotification`), the screensaver closes. Otherwise Esc twice is the only way out.
+- Build output: `FamilyScreensaver.exe` → post-build copy to `FamilyScreensaver.scr`. The release is one self-contained file (`win-x64`), `FamilyScreensaverSetup.exe`: the same program, acting as setup when its name contains "Setup" (`Modes/SetupMode.cs`, `Core/Setup`). It installs to `System32\FamilyScreensaver.scr`, asking first if a version is already there. Only the file changes run as administrator; choosing the screensaver is per user.
 - All file paths must be absolute; the working directory when Windows launches a `.scr` is unpredictable.
 
 ## Input behavior
@@ -163,10 +163,7 @@ dotnet test
 dotnet run --project src/FamilyScreensaver -- /s     # test full-screen
 dotnet run --project src/FamilyScreensaver -- /c     # test settings
 $env:FAMILYSCREENSAVER_DATA_DIR = "C:\some\test\dir"  # optional: use separate settings/index/log (absolute path)
-powershell -ExecutionPolicy Bypass -File tools\publish.ps1   # tests, then single-file self-contained publish → artifacts\FamilyScreensaver.scr
-# then right-click artifacts\FamilyScreensaver.scr → Install, or add -Install to the script (copies it to
-# %LOCALAPPDATA%\Programs\FamilyScreensaver and runs rundll32 desk.cpl,InstallScreenSaver; needed when
-# AutoCAD owns the .scr file type and the right-click Install is missing)
+powershell -ExecutionPolicy Bypass -File tools\publish.ps1   # tests, then publish → artifacts\FamilyScreensaverSetup.exe (-Install also starts it)
 $env:FAMILYSCREENSAVER_HEALTH_SECONDS = "60"  # optional: log memory (after a full GC) every N s, for soak tests
 $env:FAMILYSCREENSAVER_DISPLAY_TIMEOUT_SECONDS = "20"  # optional: pretend the display-off timeout is N s (tests the video freeze)
 # Testing a .scr with arguments: start it with UseShellExecute=false; the shell's .scr "open" verb always adds /S.

@@ -15,16 +15,19 @@ A Windows screensaver that turns your own photos and videos into an animated col
 
 Requires 64-bit Windows 10 or 11. Nothing else needs installing.
 
-1. Download `FamilyScreensaver.scr` from this repository's **Releases** page.
-2. Put it somewhere it can stay, not in Downloads. Windows runs it from there.
-3. Right-click it and choose **Install**.
-4. In Screen Saver Settings, click **Settings…** and choose your photo folders.
+1. Download `FamilyScreensaverSetup.exe` from this repository's **Releases** page and run it.
+2. Click **Yes** to install, then allow the change when Windows asks for administrator permission.
+3. In Screen Saver Settings, click **Settings…** and choose your photo folders.
 
-The file isn't code-signed, so Windows may warn you the first time you run it.
+The file isn't code-signed, so Windows may warn you before running it.
+
+**To upgrade,** run the new setup program. It shows the installed and new versions and asks before replacing anything. Your settings are kept.
+
+**To uninstall,** use Windows Settings › Apps › Installed apps.
 
 ## Use
 
-Moving the mouse or pressing a key pauses the collage and shows the controls. Press **?** for the full guide. Press **Esc twice** to exit.
+Moving the mouse or pressing a key pauses the collage and shows the controls. Press **?** for the full guide. Press **Esc twice** to exit. The screensaver also closes by itself when the monitors turn off.
 
 ## Build from source
 
@@ -37,7 +40,7 @@ dotnet run --project src/FamilyScreensaver -- /s   # run the screensaver
 dotnet run --project src/FamilyScreensaver -- /c   # open its settings
 ```
 
-To make the installable `artifacts\FamilyScreensaver.scr`:
+To make the setup program, `artifacts\FamilyScreensaverSetup.exe`:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\publish.ps1

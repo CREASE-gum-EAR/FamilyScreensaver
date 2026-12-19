@@ -151,12 +151,12 @@
 
                     <!-- ================= Installing ================= -->
                     <TextBlock Style="{StaticResource H2}" Text="Installing" />
-                    <TextBlock Style="{StaticResource P}" Text="The screensaver is a single file, FamilyScreensaver.scr. It needs nothing else installed (no .NET or other downloads)." />
-                    <TextBlock Style="{StaticResource Li}" Text="1.  Put FamilyScreensaver.scr somewhere it can stay, such as a folder in Documents or C:\Program Files\FamilyScreensaver. Windows runs it from there, so don't leave it in Downloads." />
-                    <TextBlock Style="{StaticResource Li}" Text="2.  Right-click it and choose Install. Screen Saver Settings opens with Family Screensaver selected. (If Install is missing — some programs, such as AutoCAD, take over .scr files — copy it into C:\Windows\System32 instead, then pick FamilyScreensaver in Screen Saver Settings.)" />
+                    <TextBlock Style="{StaticResource P}" Text="Run FamilyScreensaverSetup.exe. It needs nothing else installed (no .NET or other downloads)." />
+                    <TextBlock Style="{StaticResource Li}" Text="1.  Click Yes to install, then allow the change when Windows asks for administrator permission." />
+                    <TextBlock Style="{StaticResource Li}" Text="2.  Screen Saver Settings opens with FamilyScreensaver selected." />
                     <TextBlock Style="{StaticResource Li}" Text="3.  Click Settings… to choose your photo folders. The first start reads through the photos to learn their dates and places; with a large library this takes a while, and later starts are quick." />
                     <TextBlock Style="{StaticResource Li}" Text="4.  Set the Wait time, and tick &quot;On resume, display logon screen&quot; if you want the PC to lock afterwards." />
-                    <TextBlock Style="{StaticResource P}" Text="To preview without waiting, click Preview in Screen Saver Settings. To update, replace the .scr file with the new one (close Screen Saver Settings first). To uninstall, choose another screensaver and delete the file; its settings, photo index and log are in %AppData%\FamilyScreensaver." />
+                    <TextBlock Style="{StaticResource P}" Text="To preview without waiting, click Preview in Screen Saver Settings. To upgrade, run the new setup program; your settings are kept. To uninstall, use Windows Settings › Apps › Installed apps. Your settings, photo index and log stay in %AppData%\FamilyScreensaver." />
 
                     <!-- ================= Tips ================= -->
                     <TextBlock Style="{StaticResource H2}" Text="Tips and troubleshooting" />

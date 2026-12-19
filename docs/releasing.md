@@ -2,7 +2,7 @@
 
 A release has three linked parts: a **commit** (the exact source), a **tag** (a permanent name for that commit), and a **GitHub Release** (a page for the tag, with the built file to download).
 
-The `.scr` is never committed. Git keeps every version of every file, so a 70 MB build per release would make the repository huge.
+The setup program is never committed. Git keeps every version of every file, so a 70 MB build per release would make the repository huge.
 
 The version is the date, such as `2026-12-31`, and that is also the name of the tag and the release. The words after it are a short description that users see in Settings › About / Log.
 
@@ -19,10 +19,10 @@ The version is the date, such as `2026-12-31`, and that is also the name of the 
    powershell -ExecutionPolicy Bypass -File tools\publish.ps1
    ```
 
-   This runs the tests and, if they pass, creates `artifacts\FamilyScreensaver.scr`.
-4. **Try it:** run that file and check the version in Settings › About / Log.
+   This runs the tests and, if they pass, creates `artifacts\FamilyScreensaverSetup.exe`.
+4. **Try it:** run that file, let it upgrade your installed copy, and check the version in Settings › About / Log.
 5. **Tag the commit:** in GitHub Desktop's History tab, right-click the commit, choose **Create Tag…** and enter `2026-12-31`.
 6. **Push.** GitHub Desktop sends the commit and the tag together.
-7. **Create the release:** on GitHub, open **Releases** › **Draft a new release**, choose the tag, use the date as the title, paste in that version's changelog section, attach `artifacts\FamilyScreensaver.scr`, and publish.
+7. **Create the release:** on GitHub, open **Releases** › **Draft a new release**, choose the tag, use the date as the title, paste in that version's changelog section, attach `artifacts\FamilyScreensaverSetup.exe`, and publish.
 
 Never move or reuse a tag after publishing it. If something is wrong, release a new version.

@@ -1,6 +1,6 @@
 # Third-party notices
 
-The released `FamilyScreensaver.scr` contains the following software and data.
+The released `FamilyScreensaverSetup.exe` contains the following software and data.
 
 | Component | Copyright / source | License |
 |---|---|---|

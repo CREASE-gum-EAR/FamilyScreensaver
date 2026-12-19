@@ -874,25 +874,17 @@ internal sealed class InteractiveController : IDisposable
     private const int RestCheckTicks = 13;
 
     private TimeSpan? _restTimeout;
+    private TimeSpan? _displayOffTimeout;
     private DateTime _restTimeoutRead = DateTime.MinValue;
+    private bool _displayOffRequested;
 
-    /// <summary>Windows reports the monitors are off (set by the screensaver mode). Videos stay frozen then.</summary>
-    public bool DisplayOff
-    {
-        get => _displayOff;
-        set
-        {
-            _displayOff = value;
-            UpdateDisplayRest();
-        }
-    }
-
-    private bool _displayOff;
+    /// <summary>The power plan's display-off time is up and nothing needs the display: turn the monitors off.</summary>
+    public event EventHandler? DisplayOffDue;
 
     /// <summary>
     /// Freezes the videos once the user has been idle for the power plan's display-off (or sleep) time,
-    /// so the video player stops keeping the monitor on, and while the monitors are off; any input brings
-    /// them back (see <see cref="DisplayRest"/>).
+    /// so the video player stops keeping the monitor on, then asks for the monitors to be turned off. Any
+    /// input brings the videos back (see <see cref="DisplayRest"/>).
     /// </summary>
     private void UpdateDisplayRest()
     {
@@ -902,19 +894,31 @@ internal sealed class InteractiveController : IDisposable
             (TimeSpan? displayOff, TimeSpan? sleep) = NativeMethods.PowerTimeouts();
             if (int.TryParse(Environment.GetEnvironmentVariable("FAMILYSCREENSAVER_DISPLAY_TIMEOUT_SECONDS"), out int testSeconds))
                 displayOff = TimeSpan.FromSeconds(testSeconds); // for testing without changing the power plan
+            _displayOffTimeout = displayOff;
             _restTimeout = DisplayRest.Timeout(displayOff, sleep);
             _restTimeoutRead = DateTime.UtcNow;
         }
-        bool timedOut = DisplayRest.ShouldRest(NativeMethods.IdleTime(), _restTimeout, IsInteractive, _keepAwake.IsActive(DateTime.Now));
-        bool rest = timedOut || (_displayOff && !IsInteractive);
-        if (rest == _videos.IsResting)
-            return;
-        _videos.Rest(rest);
-        Log.Info(rest
-            ? timedOut
+
+        TimeSpan idle = NativeMethods.IdleTime();
+        bool keepAwake = _keepAwake.IsActive(DateTime.Now);
+        bool rest = DisplayRest.ShouldRest(idle, _restTimeout, IsInteractive, keepAwake);
+        if (rest != _videos.IsResting)
+        {
+            _videos.Rest(rest);
+            _displayOffRequested = false;
+            Log.Info(rest
                 ? $"Idle past the power plan's {_restTimeout:g} display timeout: videos frozen so the monitor can turn off."
-                : "Display off: videos frozen."
-            : "Videos playing again.");
+                : "Videos playing again.");
+            return; // the video player needs a moment to let go of the display; look again at the next check
+        }
+
+        // Once per idle stretch. If Windows doesn't do it, its own countdown still will.
+        if (rest && !_displayOffRequested
+            && DisplayRest.ShouldTurnDisplayOff(idle, _displayOffTimeout, IsInteractive, keepAwake, NativeMethods.IsDisplayRequested()))
+        {
+            _displayOffRequested = true;
+            DisplayOffDue?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     private void ApplyKeepAwake()

@@ -33,8 +33,22 @@ public partial class App : Application
 
         try
         {
-            LaunchArgs launch = LaunchArgsParser.Parse(e.Args);
+            LaunchArgs launch = LaunchArgsParser.Parse(e.Args, Environment.ProcessPath);
             Log.Info($"Starting in {launch.Mode} mode (args: '{string.Join(' ', e.Args)}').");
+
+            int? setupResult = launch.Mode switch
+            {
+                LaunchMode.Setup => SetupMode.Install(),
+                LaunchMode.InstallFiles => SetupMode.InstallFiles(),
+                LaunchMode.Uninstall => SetupMode.Uninstall(),
+                LaunchMode.UninstallFiles => SetupMode.UninstallFiles(),
+                _ => null,
+            };
+            if (setupResult is { } exitCode)
+            {
+                Shutdown(exitCode);
+                return;
+            }
 
             _mode = launch.Mode switch
             {

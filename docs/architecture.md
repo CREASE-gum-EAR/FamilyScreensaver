@@ -24,12 +24,16 @@ The app project depends on Core; Core never depends on the app. Logic that doesn
 
 Input takes a separate path: `InputController` passes keys and mouse movement to `InputStateMachine` (in Core), and `InteractiveController` carries out the resulting command.
 
+## Installing
+
+There is one program. Windows runs it as `C:\Windows\System32\FamilyScreensaver.scr`; under the name `FamilyScreensaverSetup.exe` it installs itself there. `SetupMode` asks the questions as the user, then starts itself again as administrator for the file changes only. A second copy, `C:\Program Files\FamilyScreensaver\Uninstall.exe`, backs the entry in Windows' Installed apps list.
+
 ## Where user data lives
 
 Settings, the photo index, favorites and hidden items, and the log are in `%AppData%\FamilyScreensaver`. They are never stored in this repository or beside the program.
 
 ## Developer tools
 
-- `tools/publish.ps1` builds the installable `.scr`.
+- `tools/publish.ps1` builds the setup program.
 - `tools/GeoDataBuilder` rebuilds the bundled place names from GeoNames downloads.
 - `tools/IndexProbe` inspects the photo index. It reads your real index, and its `scan` command updates it.

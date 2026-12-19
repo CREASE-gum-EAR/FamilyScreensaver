@@ -1,4 +1,4 @@
-﻿using System.Windows.Interop;
+using System.Windows.Interop;
 using System.Windows.Threading;
 using FamilyScreensaver.Core;
 using FamilyScreensaver.Core.Diagnostics;
@@ -63,6 +63,7 @@ internal sealed class ScreensaverMode : IDisposable
 
     private ScreensaverMode(App app, Mutex mutex)
     {
+        _app = app;
         _mutex = mutex;
         Settings = new SettingsStore(AppPaths.SettingsFile).Load();
         _places = new PlaceNames();
@@ -96,6 +97,7 @@ internal sealed class ScreensaverMode : IDisposable
 
         _interactive = new InteractiveController(_windows, _input, _library, _loader, _videos, _places, Settings, NextStyle);
         _interactive.SettingsRequested += (_, _) => OpenSettingsAndExit(app);
+        _interactive.DisplayOffDue += (_, _) => TurnDisplayOff();
         WatchDisplayState();
 
         // Primary monitor's window takes keyboard focus.
@@ -209,12 +211,14 @@ internal sealed class ScreensaverMode : IDisposable
         return (changed, style);
     }
 
-    private bool _displayOff;
+    private readonly App _app;
+    private bool _closing;
     private IntPtr _displayNotification;
 
     /// <summary>
-    /// Asks Windows to say when the monitors turn off and on (WM_POWERBROADCAST), so the whole slideshow
-    /// can stop while nobody can see it. Windows sends the current state straight away.
+    /// Asks Windows to say when the monitors turn off (WM_POWERBROADCAST), whoever turned them off, so the
+    /// screensaver can close instead of running where nobody can see it. Windows sends the current state
+    /// straight away.
     /// </summary>
     private void WatchDisplayState()
     {
@@ -225,7 +229,7 @@ internal sealed class ScreensaverMode : IDisposable
         Guid setting = NativeMethods.GUID_CONSOLE_DISPLAY_STATE;
         _displayNotification = NativeMethods.RegisterPowerSettingNotification(hwnd, ref setting, 0 /* DEVICE_NOTIFY_WINDOW_HANDLE */);
         if (_displayNotification == IntPtr.Zero)
-            Log.Warn("Couldn't ask Windows for display on/off notifications; the slideshow keeps running while the monitor is off.");
+            Log.Warn("Couldn't ask Windows for display on/off notifications; the screensaver keeps running while the monitor is off.");
     }
 
     private IntPtr OnWindowMessage(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -233,59 +237,32 @@ internal sealed class ScreensaverMode : IDisposable
         if (msg == NativeMethods.WM_POWERBROADCAST && wParam.ToInt32() == NativeMethods.PBT_POWERSETTINGCHANGE)
         {
             (Guid setting, int value) = NativeMethods.ReadPowerSetting(lParam);
-            if (setting == NativeMethods.GUID_CONSOLE_DISPLAY_STATE)
-                SetDisplayOff(value == 0); // 1 on, 2 dimmed: still visible
+            if (setting == NativeMethods.GUID_CONSOLE_DISPLAY_STATE && value == 0) // 1 on, 2 dimmed: still visible
+                CloseForDisplayOff();
         }
         return IntPtr.Zero;
     }
 
-    /// <summary>
-    /// After the display comes back the PC may just have woken from standby, when a network drive needs a
-    /// moment to reconnect (loading at once failed with "unexpected network error" and skipped photos).
-    /// </summary>
-    private static readonly TimeSpan WakeDelay = TimeSpan.FromSeconds(5);
-
-    private DispatcherTimer? _wakeTimer;
-
-    private void SetDisplayOff(bool off)
+    private void CloseForDisplayOff()
     {
-        _wakeTimer?.Stop();
-        _wakeTimer = null;
-        if (off == _displayOff)
+        if (_closing)
             return;
-        if (off)
-        {
-            Apply(true);
-            return;
-        }
-        _wakeTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = WakeDelay };
-        _wakeTimer.Tick += (_, _) =>
-        {
-            _wakeTimer?.Stop();
-            _wakeTimer = null;
-            Apply(false);
-        };
-        _wakeTimer.Start();
-
-        void Apply(bool displayOff)
-        {
-            _displayOff = displayOff;
-            Log.Info(displayOff ? "Display off: slideshow paused." : "Display on: slideshow carrying on.");
-            _interactive.DisplayOff = displayOff;
-            ApplyRunning();
-        }
+        _closing = true;
+        Log.Info("Display off: closing the screensaver.");
+        // Not from inside the message: the first one can arrive while this object is still being built.
+        _windows[0].Dispatcher.BeginInvoke(_app.RequestExit);
     }
 
-    private void OnModeChanged() => ApplyRunning();
-
-    /// <summary>
-    /// The slideshow runs unless someone is using the controls (interactive mode) or the monitors are off;
-    /// either way it picks up where it stopped.
-    /// </summary>
-    private void ApplyRunning()
+    private void TurnDisplayOff()
     {
-        bool interactive = _input.Mode == SaverMode.Interactive;
-        bool run = !interactive && !_displayOff;
+        bool sent = NativeMethods.TurnDisplayOff(new WindowInteropHelper(_windows[0]).Handle);
+        Log.Info(sent ? "Turning the monitors off." : "Couldn't turn the monitors off; leaving it to Windows.");
+    }
+
+    /// <summary>The slideshow runs unless someone is using the controls; it then picks up where it stopped.</summary>
+    private void OnModeChanged()
+    {
+        bool run = _input.Mode != SaverMode.Interactive;
         if (run)
             _videos.Resume();
         else
@@ -298,7 +275,7 @@ internal sealed class ScreensaverMode : IDisposable
                 window.Host?.Pause();
         }
 
-        // Don't switch styles while the user is looking at something, or while nobody can see it.
+        // Don't switch styles while the user is looking at something.
         if (_rotateTimer is not null)
         {
             if (run)
@@ -333,7 +310,6 @@ internal sealed class ScreensaverMode : IDisposable
         _statusTimer.Stop();
         _healthTimer.Stop();
         _rotateTimer?.Stop();
-        _wakeTimer?.Stop();
         if (_displayNotification != IntPtr.Zero)
         {
             NativeMethods.UnregisterPowerSettingNotification(_displayNotification);
