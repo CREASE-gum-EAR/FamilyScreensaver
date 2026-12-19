@@ -1,0 +1,333 @@
+﻿<Window x:Class="FamilyScreensaver.Windows.SaverWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:FamilyScreensaver.Windows"
+        Title="Family Screensaver"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        WindowStartupLocation="Manual"
+        ShowInTaskbar="False"
+        Topmost="True"
+        Background="Black">
+    <Window.Resources>
+        <Style x:Key="KeyText" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,22,5" />
+        </Style>
+        <Style x:Key="SectionText" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontSize" Value="18" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,14,0,8" />
+        </Style>
+        <Style x:Key="ActionText" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#DDFFFFFF" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="Margin" Value="0,0,0,5" />
+        </Style>
+        <Style x:Key="VideoButton" TargetType="Button">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Width" Value="44" />
+            <Setter Property="Height" Value="40" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Back" Background="Transparent" CornerRadius="6">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Back" Property="Background" Value="#30FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Back" Property="Background" Value="#50FFFFFF" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="VideoGlyph" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
+            <Setter Property="FontSize" Value="20" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+        <Style x:Key="VideoTimeText" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#DDFFFFFF" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="MinWidth" Value="44" />
+            <Setter Property="TextAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="Pill" TargetType="Border">
+            <Setter Property="Background" Value="#B0000000" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="16,8" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+        </Style>
+    </Window.Resources>
+    <Grid>
+        <!-- Layouts draw here; during a style change two layouts overlap while one fades out. -->
+        <Grid x:Name="LayoutPanel" ClipToBounds="True" />
+
+        <!-- The highlight around the selected tile in interactive mode. -->
+        <Canvas x:Name="SelectionLayer" IsHitTestVisible="False">
+            <Border x:Name="SelectionBox"
+                    Visibility="Collapsed"
+                    BorderBrush="White"
+                    BorderThickness="4"
+                    CornerRadius="8">
+                <Border.Effect>
+                    <DropShadowEffect Color="#FF7FB8FF" BlurRadius="24" ShadowDepth="0" Opacity="0.9" />
+                </Border.Effect>
+            </Border>
+            <TextBlock x:Name="SelectionStar"
+                       Visibility="Collapsed"
+                       Text="★"
+                       FontSize="30"
+                       Foreground="#FFFFD34D">
+                <TextBlock.Effect>
+                    <DropShadowEffect Color="Black" BlurRadius="6" ShadowDepth="0" Opacity="0.9" />
+                </TextBlock.Effect>
+            </TextBlock>
+        </Canvas>
+
+        <!-- One photo or video filling the screen (F). -->
+        <Grid x:Name="FullScreenLayer" Visibility="Collapsed" Background="Black" />
+
+        <!-- Text overlays, scaled with the screen so they read the same on 1080p and 4K. -->
+        <Grid x:Name="OverlayRoot">
+
+        <TextBlock x:Name="StatusText"
+                   Visibility="Collapsed"
+                   Foreground="#B0FFFFFF"
+                   FontSize="24"
+                   TextAlignment="Center"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center"
+                   IsHitTestVisible="False" />
+
+        <TextBlock x:Name="ControlsHint"
+                   Text="Space for controls"
+                   Foreground="#80FFFFFF"
+                   FontSize="16"
+                   Margin="24"
+                   HorizontalAlignment="Right"
+                   VerticalAlignment="Bottom"
+                   IsHitTestVisible="False" />
+
+        <!-- Shown in both modes while a filter is on ("On this day", "Near home", …). -->
+        <Border x:Name="FilterBadge"
+                Style="{StaticResource Pill}"
+                Visibility="Collapsed"
+                Margin="24"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Top"
+                Opacity="0.8">
+            <TextBlock x:Name="FilterBadgeText" Foreground="White" FontSize="16" />
+        </Border>
+
+        <!-- What's selected: date, kind, favorite. -->
+        <Border x:Name="InfoBar"
+                Style="{StaticResource Pill}"
+                Visibility="Collapsed"
+                Margin="0,0,0,24"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Bottom">
+            <StackPanel>
+                <TextBlock x:Name="InfoTitle" Foreground="White" FontSize="18" HorizontalAlignment="Center" />
+                <TextBlock x:Name="InfoDetail" Foreground="#B0FFFFFF" FontSize="13" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="900" />
+            </StackPanel>
+        </Border>
+
+        <!-- Player controls for a full-screen video: play/pause, time, scrub bar, length, sound. -->
+        <Border x:Name="VideoControlsBar"
+                Visibility="Collapsed"
+                Background="#D0101214"
+                CornerRadius="10"
+                Padding="10,6"
+                Margin="0,0,0,20"
+                Width="960"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Bottom">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Button x:Name="VideoPlayButton" Grid.Column="0" Style="{StaticResource VideoButton}" ToolTip="Play / pause (P)">
+                    <TextBlock x:Name="VideoPlayGlyph" Style="{StaticResource VideoGlyph}" Text="&#xE769;" />
+                </Button>
+                <TextBlock x:Name="VideoPosition" Grid.Column="1" Style="{StaticResource VideoTimeText}" Text="0:00" />
+                <Slider x:Name="VideoSlider" Grid.Column="2" VerticalAlignment="Center" Margin="10,0"
+                        Minimum="0" Maximum="1" IsMoveToPointEnabled="True" Focusable="False"
+                        ToolTip="Drag or click to jump ([ ] back / ahead 10 s)" />
+                <TextBlock x:Name="VideoDuration" Grid.Column="3" Style="{StaticResource VideoTimeText}" Text="0:00" />
+                <Button x:Name="VideoSoundButton" Grid.Column="4" Style="{StaticResource VideoButton}" ToolTip="Sound on / off (M)">
+                    <TextBlock x:Name="VideoSoundGlyph" Style="{StaticResource VideoGlyph}" Text="&#xE74F;" />
+                </Button>
+            </Grid>
+        </Border>
+
+        <!-- Brief confirmation of an action ("Added to favorites"). -->
+        <Border x:Name="Toast"
+                Style="{StaticResource Pill}"
+                Visibility="Collapsed"
+                Background="#D0202428"
+                Padding="22,12"
+                Margin="0,0,0,110"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Bottom">
+            <TextBlock x:Name="ToastText" Foreground="White" FontSize="20" />
+        </Border>
+
+        <Border x:Name="ExitHint"
+                Style="{StaticResource Pill}"
+                Visibility="Collapsed"
+                Padding="20,10"
+                Margin="0,0,0,170"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Bottom">
+            <TextBlock x:Name="ExitHintText" Foreground="White" FontSize="20" Text="Press Esc twice to exit" />
+        </Border>
+
+        <!-- Interactive mode: every shortcut, plus status. -->
+        <Border x:Name="HelpPanel"
+                Visibility="Collapsed"
+                Background="#D0101214"
+                CornerRadius="10"
+                Padding="24,18"
+                Margin="24"
+                MaxWidth="620"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Top"
+                IsHitTestVisible="False">
+            <StackPanel Grid.IsSharedSizeScope="True">
+                <!-- Controls -->
+                <TextBlock Style="{StaticResource SectionText}" Margin="0,0,0,8" Text="Controls" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="Key" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                        <RowDefinition /><RowDefinition /><RowDefinition />
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.Row="0" Style="{StaticResource KeyText}" Text="Space" />
+                    <TextBlock Grid.Row="0" Grid.Column="1" Style="{StaticResource ActionText}" TextWrapping="Wrap">
+                        <Run Text="Pause / Resume (auto resumes after" /> <Run x:Name="AutoResumeSeconds" Text="5" /> <Run Text="seconds)" />
+                    </TextBlock>
+                    <TextBlock Grid.Row="1" Style="{StaticResource KeyText}">
+                        <Run Text="← ↑ → ↓" /><LineBreak /><Run Text="or mouse" FontWeight="Normal" />
+                    </TextBlock>
+                    <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource ActionText}" Text="Highlight a photo or video" />
+                    <TextBlock Grid.Row="2" Style="{StaticResource KeyText}">
+                        <Run Text="F  or" /><LineBreak /><Run Text="double-click" FontWeight="Normal" />
+                    </TextBlock>
+                    <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource ActionText}" Text="Full screen on / off, Esc also closes it (← → more from its folder, ↑ ↓ others on screen)" TextWrapping="Wrap" />
+                    <TextBlock Grid.Row="3" Style="{StaticResource KeyText}" Text="M" />
+                    <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource ActionText}" Text="Sound on / off for the selected video (plays to the end)" TextWrapping="Wrap" />
+                    <TextBlock Grid.Row="4" Style="{StaticResource KeyText}" Text="D" />
+                    <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource ActionText}" Text="Switch display style (Wall / Mosaic / Photo stacks / Time &amp; Place Moments)" TextWrapping="Wrap" />
+                    <TextBlock Grid.Row="5" Style="{StaticResource KeyText}" Text="[  ]  or wheel" />
+                    <TextBlock Grid.Row="5" Grid.Column="1" Style="{StaticResource ActionText}" Text="Rewind / fast-forward (Wall style; 10 s in a full-screen video, P to pause)" TextWrapping="Wrap" />
+                    <TextBlock Grid.Row="6" Style="{StaticResource KeyText}" Text="Q" />
+                    <TextBlock Grid.Row="6" Grid.Column="1" Style="{StaticResource ActionText}" TextWrapping="Wrap">
+                        <Run Text="Keep the screen on" /><Run x:Name="KeepAwakeState" Foreground="#FF9FD0FF" />
+                    </TextBlock>
+                </Grid>
+
+                <!-- Feedback -->
+                <TextBlock Style="{StaticResource SectionText}" Text="Feedback" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="Key" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition /><RowDefinition />
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.Row="0" Style="{StaticResource KeyText}" Text="S" />
+                    <TextBlock Grid.Row="0" Grid.Column="1" Style="{StaticResource ActionText}" Text="Favorite (shown more often)" />
+                    <TextBlock Grid.Row="1" Style="{StaticResource KeyText}" Text="H" />
+                    <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource ActionText}" Text="Hide from Rotation (Undo in Settings)" />
+                </Grid>
+
+                <!-- Subsets -->
+                <TextBlock Style="{StaticResource SectionText}" Text="Subsets" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="Key" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.Row="0" Style="{StaticResource KeyText}" Text="O" />
+                    <TextBlock Grid.Row="0" Grid.Column="1" Style="{StaticResource ActionText}" TextWrapping="Wrap">
+                        <Run Text="&quot;On this day&quot;" /><Run x:Name="OnThisDayState" Foreground="#FF9FD0FF" />
+                    </TextBlock>
+                    <TextBlock Grid.Row="1" Style="{StaticResource KeyText}" Text="L" />
+                    <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource ActionText}" TextWrapping="Wrap">
+                        <Run Text="Near a location (set in settings)" /><Run x:Name="LocationState" Foreground="#FF9FD0FF" />
+                    </TextBlock>
+                    <TextBlock Grid.Row="2" Style="{StaticResource KeyText}" Text="N" />
+                    <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource ActionText}" TextWrapping="Wrap">
+                        <Run Text="&quot;Not&quot; taken at current location" /><Run x:Name="FlipState" Foreground="#FF9FD0FF" />
+                    </TextBlock>
+                    <TextBlock Grid.Row="3" Style="{StaticResource KeyText}" Text="G" />
+                    <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource ActionText}" TextWrapping="Wrap">
+                        <Run Text="The cluster of photos near the location and time of the selected photo" /><Run x:Name="ClusterState" Foreground="#FF9FD0FF" />
+                    </TextBlock>
+                </Grid>
+
+                <Grid Margin="0,14,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="Key" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition /><RowDefinition /><RowDefinition />
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.Row="0" Style="{StaticResource KeyText}" Text="?  or F1" />
+                    <TextBlock Grid.Row="0" Grid.Column="1" Style="{StaticResource ActionText}" Text="Guide: features, how to use it, installing" />
+                    <TextBlock Grid.Row="1" Style="{StaticResource KeyText}" Text="C" />
+                    <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource ActionText}" Text="Exit to Settings" />
+                    <TextBlock Grid.Row="2" Style="{StaticResource KeyText}" Text="Esc  Esc" />
+                    <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource ActionText}" Text="Exit" />
+                </Grid>
+                <TextBlock x:Name="HelpStatus"
+                           Margin="0,10,0,0"
+                           Foreground="#A0FFFFFF"
+                           FontSize="13"
+                           TextWrapping="Wrap" />
+                <TextBlock x:Name="HelpWarnings"
+                           Margin="0,6,0,0"
+                           Foreground="#FFFFC870"
+                           FontSize="13"
+                           TextWrapping="Wrap"
+                           Visibility="Collapsed" />
+            </StackPanel>
+        </Border>
+
+        <Border x:Name="HelpHint"
+                Style="{StaticResource Pill}"
+                Visibility="Collapsed"
+                Margin="24"
+                Padding="12,6"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Top">
+            <TextBlock Text="Paused  ·  ? for the guide  ·  Space to resume" Foreground="#D0FFFFFF" FontSize="14" />
+        </Border>
+
+        <local:GuideOverlay x:Name="Guide" Visibility="Collapsed" />
+        </Grid>
+    </Grid>
+</Window>

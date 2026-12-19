@@ -1,0 +1,35 @@
+# Architecture
+
+## Where things are
+
+| Folder | Contents |
+|---|---|
+| `src/FamilyScreensaver.Core` | Decisions: what to show next, how to arrange it, what a key press means. No windows or controls. |
+| `src/FamilyScreensaver` | The Windows app: windows, drawing, video playback, calls into Windows. |
+| `tests/FamilyScreensaver.Tests` | Automated tests for Core. |
+| `tools` | The publish script and developer-only programs. None of this ships. |
+| `docs` | Documentation too long for the README. |
+| `artifacts`, `bin`, `obj` | Build output. Recreated on demand and never committed. |
+
+## Why Core is separate
+
+The app project depends on Core; Core never depends on the app. Logic that doesn't need a screen can be tested in about a second, with no window opening. When adding a feature, put the decision in Core with a test, and keep the app part thin.
+
+## How a photo reaches the screen
+
+1. `MediaIndexer` scans the folders in the background and caches what it finds.
+2. `MediaPicker` chooses the next item. All monitors share one picker, so the same photo is never on two at once.
+3. `ImageLoader` decodes it at the size it will be shown.
+4. A layout places and animates it. Every display style implements `ILayoutEngine`.
+
+Input takes a separate path: `InputController` passes keys and mouse movement to `InputStateMachine` (in Core), and `InteractiveController` carries out the resulting command.
+
+## Where user data lives
+
+Settings, the photo index, favorites and hidden items, and the log are in `%AppData%\FamilyScreensaver`. They are never stored in this repository or beside the program.
+
+## Developer tools
+
+- `tools/publish.ps1` builds the installable `.scr`.
+- `tools/GeoDataBuilder` rebuilds the bundled place names from GeoNames downloads.
+- `tools/IndexProbe` inspects the photo index. It reads your real index, and its `scan` command updates it.

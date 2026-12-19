@@ -1,0 +1,172 @@
+<UserControl x:Class="FamilyScreensaver.Windows.GuideOverlay"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             IsHitTestVisible="False">
+    <!-- The ? / F1 guide: features, how to use it, installing. Plain text: edit freely. -->
+    <UserControl.Resources>
+        <Style x:Key="H1" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontSize" Value="30" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style x:Key="H2" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#FF9FD0FF" />
+            <Setter Property="FontSize" Value="21" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,26,0,8" />
+        </Style>
+        <Style x:Key="H3" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontSize" Value="17" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,12,0,4" />
+        </Style>
+        <Style x:Key="P" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#E6FFFFFF" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="LineHeight" Value="24" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,0,0,6" />
+        </Style>
+        <!-- A bullet: the dot hangs in the margin so wrapped lines line up. -->
+        <Style x:Key="Li" TargetType="TextBlock" BasedOn="{StaticResource P}">
+            <Setter Property="Margin" Value="22,0,0,4" />
+        </Style>
+        <Style x:Key="Key" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,20,5" />
+        </Style>
+        <Style x:Key="KeyDesc" TargetType="TextBlock" BasedOn="{StaticResource P}">
+            <Setter Property="Margin" Value="0,0,0,5" />
+        </Style>
+    </UserControl.Resources>
+
+    <Border Background="#F2101214" CornerRadius="12" Margin="60,40" MaxWidth="1180"
+            HorizontalAlignment="Center" VerticalAlignment="Stretch">
+        <DockPanel>
+            <Border DockPanel.Dock="Top" Padding="40,26,40,14" BorderBrush="#30FFFFFF" BorderThickness="0,0,0,1">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" VerticalAlignment="Bottom" Foreground="#B0FFFFFF" FontSize="14"
+                               Text="↑ ↓  PgUp PgDn  or wheel to scroll  ·  Esc, ? or F1 to close" />
+                    <TextBlock Style="{StaticResource H1}" Text="Family Photo Screensaver — Guide" />
+                </DockPanel>
+            </Border>
+
+            <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Focusable="False" Padding="40,6,40,30">
+                <StackPanel>
+
+                    <!-- ================= Features ================= -->
+                    <TextBlock Style="{StaticResource H2}" Text="Features" />
+                    <TextBlock Style="{StaticResource Li}" Text="• Shows the photos and videos from your folders (including network and USB drives) as a moving collage, on every screen." />
+                    <TextBlock Style="{StaticResource Li}" Text="• Four display styles: a scrolling collage wall, a shifting mosaic grid, photo stacks, and Time &amp; Place Moments — one outing at a time (the photos taken around one place and time, as with G), titled with where and when, fading to the next. Rotate between them on a timer, or press D to switch." />
+                    <TextBlock Style="{StaticResource Li}" Text="• Videos play silently inside their tiles from a random point. Make one full screen to watch it all, with sound, a play button and a scrub bar." />
+                    <TextBlock Style="{StaticResource Li}" Text="• Every tile is captioned with the date it was taken and where (&quot;June 14, 2014 · Asheville, NC&quot;), worked out offline from the photo's GPS." />
+                    <TextBlock Style="{StaticResource Li}" Text="• Smart picking: no repeats among the last few hundred, related photos spread out, favorites shown more often, and photos from this date in earlier years (&quot;On this day&quot;) boosted." />
+                    <TextBlock Style="{StaticResource Li}" Text="• Subsets: only &quot;On this day&quot;, only near home or a saved place (or everywhere but), or just the one outing a photo came from." />
+                    <TextBlock Style="{StaticResource Li}" Text="• Favorite (S) and Hide (H) as you watch. Your photo files are never changed, moved or deleted: marks are kept in the screensaver's own settings." />
+                    <TextBlock Style="{StaticResource Li}" Text="• Fully offline: no internet connection, accounts or tracking." />
+
+                    <!-- ================= Using it ================= -->
+                    <TextBlock Style="{StaticResource H2}" Text="Using it" />
+                    <TextBlock Style="{StaticResource H3}" Text="While it's running" />
+                    <TextBlock Style="{StaticResource P}" Text="Moving the mouse, clicking or pressing a key doesn't close the screensaver: it pauses and shows the controls. Press Space (or wait a few seconds) to carry on. The only way out is Esc twice, or C to go to Settings." />
+
+                    <TextBlock Style="{StaticResource H3}" Text="Paused: picking a photo" />
+                    <TextBlock Style="{StaticResource P}" Text="Everything stops moving and the shortcuts appear on the left. Point at a photo or use the arrow keys to highlight it; the bar at the bottom shows its date, place and file. Then:" />
+                    <TextBlock Style="{StaticResource Li}" Text="• F, Enter or double-click shows it full screen. There, ← → step through the other photos in the same folder in date order (to dip into that day or trip), and ↑ ↓ step through the photos on screen. F again (or Esc) goes back." />
+                    <TextBlock Style="{StaticResource Li}" Text="• A full-screen video plays with sound (every other video goes quiet) and starts over when it ends, until you close it. It has a control bar: play / pause (or P), a scrub bar you can click or drag, and sound. [ and ] jump back or ahead 10 seconds." />
+                    <TextBlock Style="{StaticResource Li}" Text="• M turns a video's sound on or off. Only one video plays sound at a time." />
+                    <TextBlock Style="{StaticResource Li}" Text="• S favorites a photo so it comes up more often; H hides it for good (bring it back in Settings › Hidden items)." />
+
+                    <TextBlock Style="{StaticResource H3}" Text="Subsets: choosing what to show" />
+                    <TextBlock Style="{StaticResource Li}" Text="• O — only photos taken on (or within a few days of) today's date in earlier years." />
+                    <TextBlock Style="{StaticResource Li}" Text="• L — only photos near home, then near each place you've saved in Settings › Places, then everything again." />
+                    <TextBlock Style="{StaticResource Li}" Text="• N — the opposite of the current place: Near home becomes Away from home, Around Grandma's becomes everything but Grandma's." />
+                    <TextBlock Style="{StaticResource Li}" Text="• G — just the outing the highlighted photo came from: photos within 15 miles of it, taken in one run with no gap of more than an hour. G again shows everything." />
+                    <TextBlock Style="{StaticResource P}" Text="Subsets combine (On this day plus Near home, for example). They last until the screensaver closes; to start with one every time, choose it in Settings › Places › Start with. Photos without a location are left out of the place subsets." />
+
+                    <TextBlock Style="{StaticResource H3}" Text="Moving through time" />
+                    <TextBlock Style="{StaticResource P}" Text="In the collage wall, [ and ] (or , and . or the mouse wheel) rewind and fast-forward the scroll to bring back a photo that just went by. In Time &amp; Place Moments they go back to earlier moments, or on to the next one." />
+
+                    <!-- ================= Keys ================= -->
+                    <TextBlock Style="{StaticResource H2}" Text="All keys" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                            <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                            <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                            <RowDefinition /><RowDefinition /><RowDefinition />
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Style="{StaticResource Key}" Text="Space" />
+                        <TextBlock Grid.Row="0" Grid.Column="1" Style="{StaticResource KeyDesc}" Text="Pause / resume" />
+                        <TextBlock Grid.Row="1" Style="{StaticResource Key}" Text="← ↑ → ↓ or mouse" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource KeyDesc}" Text="Highlight a photo or video (full screen: ← → its folder, ↑ ↓ photos on screen)" />
+                        <TextBlock Grid.Row="2" Style="{StaticResource Key}" Text="F, Enter or double-click" />
+                        <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource KeyDesc}" Text="Full screen on / off (Esc also closes it)" />
+                        <TextBlock Grid.Row="3" Style="{StaticResource Key}" Text="P" />
+                        <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource KeyDesc}" Text="Play / pause the full-screen video" />
+                        <TextBlock Grid.Row="4" Style="{StaticResource Key}" Text="M" />
+                        <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource KeyDesc}" Text="Sound on / off" />
+                        <TextBlock Grid.Row="5" Style="{StaticResource Key}" Text="[ ]  , .  or wheel" />
+                        <TextBlock Grid.Row="5" Grid.Column="1" Style="{StaticResource KeyDesc}" Text="Rewind / fast-forward the wall; 10 s back / ahead in a full-screen video" />
+                        <TextBlock Grid.Row="6" Style="{StaticResource Key}" Text="D" />
+                        <TextBlock Grid.Row="6" Grid.Column="1" Style="{StaticResource KeyDesc}" Text="Next display style (Wall → Mosaic → Photo stacks → Time &amp; Place Moments) until the screensaver closes" />
+                        <TextBlock Grid.Row="7" Style="{StaticResource Key}" Text="Q" />
+                        <TextBlock Grid.Row="7" Grid.Column="1" Style="{StaticResource KeyDesc}" Text="Keep the screen on for a while (press again for longer, or off)" />
+                        <TextBlock Grid.Row="8" Style="{StaticResource Key}" Text="S" />
+                        <TextBlock Grid.Row="8" Grid.Column="1" Style="{StaticResource KeyDesc}" Text="Favorite" />
+                        <TextBlock Grid.Row="9" Style="{StaticResource Key}" Text="H" />
+                        <TextBlock Grid.Row="9" Grid.Column="1" Style="{StaticResource KeyDesc}" Text="Hide" />
+                        <TextBlock Grid.Row="10" Style="{StaticResource Key}" Text="O" />
+                        <TextBlock Grid.Row="10" Grid.Column="1" Style="{StaticResource KeyDesc}" Text="&quot;On this day&quot; only" />
+                        <TextBlock Grid.Row="11" Style="{StaticResource Key}" Text="L" />
+                        <TextBlock Grid.Row="11" Grid.Column="1" Style="{StaticResource KeyDesc}" Text="Near home / each saved place / everything" />
+                        <TextBlock Grid.Row="12" Style="{StaticResource Key}" Text="N" />
+                        <TextBlock Grid.Row="12" Grid.Column="1" Style="{StaticResource KeyDesc}" Text="&quot;Not&quot; the current place" />
+                        <TextBlock Grid.Row="13" Style="{StaticResource Key}" Text="G" />
+                        <TextBlock Grid.Row="13" Grid.Column="1" Style="{StaticResource KeyDesc}" Text="The outing the highlighted photo came from" />
+                        <TextBlock Grid.Row="14" Style="{StaticResource Key}" Text="? or F1" />
+                        <TextBlock Grid.Row="14" Grid.Column="1" Style="{StaticResource KeyDesc}" Text="This guide" />
+                        <TextBlock Grid.Row="15" Style="{StaticResource Key}" Text="C" />
+                        <TextBlock Grid.Row="15" Grid.Column="1" Style="{StaticResource KeyDesc}" Text="Close the screensaver and open Settings" />
+                        <TextBlock Grid.Row="16" Style="{StaticResource Key}" Text="Esc Esc" />
+                        <TextBlock Grid.Row="16" Grid.Column="1" Style="{StaticResource KeyDesc}" Text="Exit (in full screen, the first Esc just closes full screen)" />
+                    </Grid>
+
+                    <!-- ================= Settings ================= -->
+                    <TextBlock Style="{StaticResource H2}" Text="Settings" />
+                    <TextBlock Style="{StaticResource P}" Text="Press C here, or open Windows' Screen Saver Settings (search Start for &quot;screen saver&quot;) and click the Settings… button. Changes apply the next time the screensaver starts." />
+                    <TextBlock Style="{StaticResource Li}" Text="• Folders — add or remove the folders to show; subfolders and videos can be left out. Rescan now picks up new photos straight away (otherwise each start checks for changes)." />
+                    <TextBlock Style="{StaticResource Li}" Text="• Display — style, how often to rotate styles, scroll speed, rows of photos, mosaic speed, how many videos may play at once, captions (font and size), and the pause timeout." />
+                    <TextBlock Style="{StaticResource Li}" Text="• Picking — how much more often favorites and &quot;On this day&quot; photos come up, and how many days around today count." />
+                    <TextBlock Style="{StaticResource Li}" Text="• Places — set home and any other places by town name or map coordinates (Suggest… lists where you've taken the most photos), with a radius in miles. Start with: everything, near or away from home, or around (or everywhere but) any saved place." />
+                    <TextBlock Style="{StaticResource Li}" Text="• Hidden items — thumbnails of everything you've hidden, to unhide." />
+                    <TextBlock Style="{StaticResource Li}" Text="• About / Log — the version, and the log of files that couldn't be read and any problems, with a button to clear it." />
+
+                    <!-- ================= Installing ================= -->
+                    <TextBlock Style="{StaticResource H2}" Text="Installing" />
+                    <TextBlock Style="{StaticResource P}" Text="The screensaver is a single file, FamilyScreensaver.scr. It needs nothing else installed (no .NET or other downloads)." />
+                    <TextBlock Style="{StaticResource Li}" Text="1.  Put FamilyScreensaver.scr somewhere it can stay, such as a folder in Documents or C:\Program Files\FamilyScreensaver. Windows runs it from there, so don't leave it in Downloads." />
+                    <TextBlock Style="{StaticResource Li}" Text="2.  Right-click it and choose Install. Screen Saver Settings opens with Family Screensaver selected. (If Install is missing — some programs, such as AutoCAD, take over .scr files — copy it into C:\Windows\System32 instead, then pick FamilyScreensaver in Screen Saver Settings.)" />
+                    <TextBlock Style="{StaticResource Li}" Text="3.  Click Settings… to choose your photo folders. The first start reads through the photos to learn their dates and places; with a large library this takes a while, and later starts are quick." />
+                    <TextBlock Style="{StaticResource Li}" Text="4.  Set the Wait time, and tick &quot;On resume, display logon screen&quot; if you want the PC to lock afterwards." />
+                    <TextBlock Style="{StaticResource P}" Text="To preview without waiting, click Preview in Screen Saver Settings. To update, replace the .scr file with the new one (close Screen Saver Settings first). To uninstall, choose another screensaver and delete the file; its settings, photo index and log are in %AppData%\FamilyScreensaver." />
+
+                    <!-- ================= Tips ================= -->
+                    <TextBlock Style="{StaticResource H2}" Text="Tips and troubleshooting" />
+                    <TextBlock Style="{StaticResource Li}" Text="• A folder on a network drive or USB disk that isn't connected is listed in the pause screen; photos already indexed from it are skipped until it's back." />
+                    <TextBlock Style="{StaticResource Li}" Text="• Some videos (HEVC / H.265 from newer phones) need the HEVC Video Extensions from the Microsoft Store to play; until then they show as still frames or are skipped." />
+                    <TextBlock Style="{StaticResource Li}" Text="• Photos with no date in them use the file's date, and photos without GPS have no place in their caption and are left out of place subsets." />
+                    <TextBlock Style="{StaticResource Li}" Text="• The count of files that couldn't be shown appears under the shortcuts; the details are in Settings › About / Log." />
+                    <TextBlock Style="{StaticResource Li}" Text="• Q keeps the screen on while you're watching; otherwise Windows' usual sleep timers apply." />
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+    </Border>
+</UserControl>

@@ -1,0 +1,59 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{477DD2BA-AF56-4D5F-8B16-99A75FEC8C9B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FamilyScreensaver.Core", "src\FamilyScreensaver.Core\FamilyScreensaver.Core.csproj", "{7C832A8C-292F-468F-A4BD-D73F21D4ADF6}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FamilyScreensaver", "src\FamilyScreensaver\FamilyScreensaver.csproj", "{EE91BADA-C378-4CE2-9201-02B6CA9178BE}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{539817A3-A30A-485C-800F-142018AAECB0}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FamilyScreensaver.Tests", "tests\FamilyScreensaver.Tests\FamilyScreensaver.Tests.csproj", "{116283CF-C885-4115-A942-AD1262271F3F}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tools", "tools", "{D94E0FAE-A529-48CB-9DA1-1CA8A72BDF37}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IndexProbe", "tools\IndexProbe\IndexProbe.csproj", "{15ED37C7-03DC-480A-940B-FBCC6B426831}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GeoDataBuilder", "tools\GeoDataBuilder\GeoDataBuilder.csproj", "{344D3BCA-1650-452B-8D97-2078990A3623}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{7C832A8C-292F-468F-A4BD-D73F21D4ADF6}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7C832A8C-292F-468F-A4BD-D73F21D4ADF6}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7C832A8C-292F-468F-A4BD-D73F21D4ADF6}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7C832A8C-292F-468F-A4BD-D73F21D4ADF6}.Release|Any CPU.Build.0 = Release|Any CPU
+		{EE91BADA-C378-4CE2-9201-02B6CA9178BE}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{EE91BADA-C378-4CE2-9201-02B6CA9178BE}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{EE91BADA-C378-4CE2-9201-02B6CA9178BE}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{EE91BADA-C378-4CE2-9201-02B6CA9178BE}.Release|Any CPU.Build.0 = Release|Any CPU
+		{116283CF-C885-4115-A942-AD1262271F3F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{116283CF-C885-4115-A942-AD1262271F3F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{116283CF-C885-4115-A942-AD1262271F3F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{116283CF-C885-4115-A942-AD1262271F3F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{15ED37C7-03DC-480A-940B-FBCC6B426831}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{15ED37C7-03DC-480A-940B-FBCC6B426831}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{15ED37C7-03DC-480A-940B-FBCC6B426831}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{15ED37C7-03DC-480A-940B-FBCC6B426831}.Release|Any CPU.Build.0 = Release|Any CPU
+		{344D3BCA-1650-452B-8D97-2078990A3623}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{344D3BCA-1650-452B-8D97-2078990A3623}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{344D3BCA-1650-452B-8D97-2078990A3623}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{344D3BCA-1650-452B-8D97-2078990A3623}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{7C832A8C-292F-468F-A4BD-D73F21D4ADF6} = {477DD2BA-AF56-4D5F-8B16-99A75FEC8C9B}
+		{EE91BADA-C378-4CE2-9201-02B6CA9178BE} = {477DD2BA-AF56-4D5F-8B16-99A75FEC8C9B}
+		{116283CF-C885-4115-A942-AD1262271F3F} = {539817A3-A30A-485C-800F-142018AAECB0}
+		{15ED37C7-03DC-480A-940B-FBCC6B426831} = {D94E0FAE-A529-48CB-9DA1-1CA8A72BDF37}
+		{344D3BCA-1650-452B-8D97-2078990A3623} = {D94E0FAE-A529-48CB-9DA1-1CA8A72BDF37}
+	EndGlobalSection
+EndGlobal

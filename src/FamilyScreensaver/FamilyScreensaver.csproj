@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>FamilyScreensaver</RootNamespace>
+    <AssemblyName>FamilyScreensaver</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Needed so WPF's native libraries work in a single-file publish. -->
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+
+    <!-- Version: the file version and product version shown in the .scr's Properties. Keep in step with
+         the top entry of src/FamilyScreensaver.Core/VersionHistory.cs (Settings › About / Log shows that list). -->
+    <Version>2026.12.15</Version>
+    <InformationalVersion>2026-12-15 Video Fullscreen Un-Mute &amp; Auto-Loop</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Product>Family Photo Screensaver</Product>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\FamilyScreensaver.Core\FamilyScreensaver.Core.csproj" />
+  </ItemGroup>
+
+  <!-- A .scr is just a renamed .exe: copy the app host next to itself after a build, for testing from
+       bin\. The installable file comes from tools\publish.ps1, which does its own copy. -->
+  <Target Name="CopyExeToScr" AfterTargets="Build">
+    <Copy SourceFiles="$(TargetDir)$(AssemblyName).exe"
+          DestinationFiles="$(TargetDir)$(AssemblyName).scr"
+          SkipUnchangedFiles="true"
+          Condition="Exists('$(TargetDir)$(AssemblyName).exe')" />
+  </Target>
+
+</Project>

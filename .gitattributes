@@ -1,0 +1,9 @@
+# Store text with one consistent line ending, so a change shows only the lines that really changed
+* text=auto
+
+# Windows tools expect CRLF in these
+*.sln text eol=crlf
+*.ps1 text eol=crlf
+
+# Never alter these
+*.gz binary

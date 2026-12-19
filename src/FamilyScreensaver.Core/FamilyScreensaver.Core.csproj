@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- UI-free logic (arg parsing, input rules, indexer, picker, settings...) so it can be unit tested. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>FamilyScreensaver.Core</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="MetadataExtractor" Version="2.9.3" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Offline place names: GeoNames towns of 5,000+ people (CC BY 4.0), built by tools/GeoDataBuilder. -->
+    <EmbeddedResource Include="Geo\places.tsv.gz" LogicalName="FamilyScreensaver.Core.Geo.places.tsv.gz" />
+  </ItemGroup>
+
+</Project>

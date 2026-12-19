@@ -1,0 +1,21 @@
+# Build output: recreated by building, so never committed
+[Bb]in/
+[Oo]bj/
+artifacts/
+*.scr
+TestResults/
+
+# Per-user editor files
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+
+# Claude Code's personal settings
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Windows
+Thumbs.db
+desktop.ini

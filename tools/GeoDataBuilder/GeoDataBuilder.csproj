@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Developer tool: turns GeoNames cities*.txt + countryInfo.txt into the compact places.tsv.gz bundled in Core. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>GeoDataBuilder</RootNamespace>
+  </PropertyGroup>
+
+</Project>

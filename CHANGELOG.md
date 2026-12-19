@@ -1,0 +1,35 @@
+# Changelog
+
+What changed in each version, newest first. Work that hasn't been released yet goes under *Unreleased*.
+
+## Unreleased
+
+### Added
+
+- The whole slideshow pauses while the monitors are off, and carries on when they come back.
+
+### Fixed
+
+- Playing videos no longer stop Windows from turning the monitor off.
+
+## 2026-12-15 Video Fullscreen Un-Mute & Auto-Loop
+
+### Changed
+
+- A video opened full screen starts with its sound on and loops until closed.
+
+## 2026-12-09 Fixed Time & Place Moments Randomness
+
+### Added
+
+- A moment that contains videos always shows at least one.
+- Settings › About / Log lists earlier versions.
+
+### Fixed
+
+- Large moments no longer show the same photos in the same layout every time.
+- A large moment no longer clears the memory of what was shown recently.
+
+## 2026.12.08 First Release
+
+- First version.

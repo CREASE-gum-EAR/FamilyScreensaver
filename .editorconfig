@@ -1,0 +1,19 @@
+# Formatting rules that editors apply automatically
+root = true
+
+[*]
+charset = utf-8
+indent_style = space
+indent_size = 4
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{csproj,props,json,yml}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+# Windows PowerShell 5.1 only reads non-English characters correctly with a byte-order mark
+[*.ps1]
+charset = utf-8-bom

@@ -1,0 +1,59 @@
+# Family Photo Screensaver
+
+A Windows screensaver that turns your own photos and videos into an animated collage. It runs fully offline: no accounts, no network services, no tracking. Your photo files are never changed, moved or deleted.
+
+## Features
+
+- **Four display styles:** a scrolling collage wall, a shifting mosaic, photo stacks, and *Time & Place Moments*, which shows one outing at a time with where and when it happened.
+- **Videos play inside the collage**, silently. Open one full screen to watch it with sound.
+- **Interactive:** pause, browse, favorite or hide photos without leaving the screensaver.
+- **Captions** with the date and the nearest town, worked out offline from each photo's GPS.
+- **Subsets:** "On this day", near home, around a saved place, or everything except a place.
+- **Multiple monitors**, and libraries of 100,000+ files, including on network drives.
+
+## Install
+
+Requires 64-bit Windows 10 or 11. Nothing else needs installing.
+
+1. Download `FamilyScreensaver.scr` from this repository's **Releases** page.
+2. Put it somewhere it can stay, not in Downloads. Windows runs it from there.
+3. Right-click it and choose **Install**.
+4. In Screen Saver Settings, click **Settings…** and choose your photo folders.
+
+The file isn't code-signed, so Windows may warn you the first time you run it.
+
+## Use
+
+Moving the mouse or pressing a key pauses the collage and shows the controls. Press **?** for the full guide. Press **Esc twice** to exit.
+
+## Build from source
+
+Requires Windows and the [.NET 8 SDK](https://dotnet.microsoft.com/download) or newer.
+
+```powershell
+dotnet build
+dotnet test
+dotnet run --project src/FamilyScreensaver -- /s   # run the screensaver
+dotnet run --project src/FamilyScreensaver -- /c   # open its settings
+```
+
+To make the installable `artifacts\FamilyScreensaver.scr`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\publish.ps1
+```
+
+## Documentation
+
+| Where | What |
+|---|---|
+| [CHANGELOG.md](CHANGELOG.md) | What changed in each version |
+| [docs/architecture.md](docs/architecture.md) | How the code is organized, and why |
+| [docs/releasing.md](docs/releasing.md) | How to publish a new version |
+| [CLAUDE.md](CLAUDE.md) | Detailed behavior and instructions for the AI coding assistant |
+
+## License
+
+Copyright (C) 2026 CREASE-gum-EAR. Licensed under the [GNU General Public License v3.0](LICENSE).
+
+Bundled third-party software and data are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
