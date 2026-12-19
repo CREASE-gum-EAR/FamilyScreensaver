@@ -4,6 +4,8 @@ What changed in each version, newest first. Work that hasn't been released yet g
 
 ## Unreleased
 
+## 2026-12-18 Monitor Power-Off Fix
+
 ### Added
 
 - The whole slideshow pauses while the monitors are off, and carries on when they come back.

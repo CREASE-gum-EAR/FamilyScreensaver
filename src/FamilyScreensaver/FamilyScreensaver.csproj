@@ -12,8 +12,8 @@
 
     <!-- Version: the file version and product version shown in the .scr's Properties. Keep in step with
          the top entry of src/FamilyScreensaver.Core/VersionHistory.cs (Settings › About / Log shows that list). -->
-    <Version>2026.12.15</Version>
-    <InformationalVersion>2026-12-15 Video Fullscreen Un-Mute &amp; Auto-Loop</InformationalVersion>
+    <Version>2026.12.18</Version>
+    <InformationalVersion>2026-12-18 Monitor Power-Off Fix</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>Family Photo Screensaver</Product>
   </PropertyGroup>
