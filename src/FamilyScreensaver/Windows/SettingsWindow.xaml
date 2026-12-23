@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:core="clr-namespace:FamilyScreensaver.Core.Settings;assembly=FamilyScreensaver.Core"
         xmlns:vm="clr-namespace:FamilyScreensaver.Settings"
+        xmlns:local="clr-namespace:FamilyScreensaver.Windows"
         Title="Family Screensaver Settings"
         Width="640" Height="600"
         MinWidth="520" MinHeight="460"
@@ -45,7 +46,7 @@
     <DockPanel Margin="12">
         <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" LastChildFill="False">
             <Button DockPanel.Dock="Left" Content="Reset options" Click="OnResetClick"
-                    ToolTip="Restore every option to its default. Your folders and places are kept." />
+                    ToolTip="Restore every option to its default. Your folders, places and calendars are kept." />
             <Button DockPanel.Dock="Right" Content="Cancel" IsCancel="True" Margin="8,0,0,0" Click="OnCancelClick" />
             <Button DockPanel.Dock="Right" Content="OK" IsDefault="True" Click="OnOkClick" />
         </DockPanel>
@@ -158,12 +159,11 @@
                     <CheckBox Grid.Row="7" Grid.Column="0" Grid.ColumnSpan="3" x:Name="CaptionsCheck"
                               Content="Show captions (date and place)" IsChecked="{Binding Settings.ShowCaptions}" />
 
-                    <TextBlock Grid.Row="8" Style="{StaticResource Label}" Text="Caption font" Margin="20,0,16,0"
-                               IsEnabled="{Binding IsChecked, ElementName=CaptionsCheck}" />
+                    <TextBlock Grid.Row="8" Style="{StaticResource Label}" Text="Font" />
                     <ComboBox Grid.Row="8" Grid.Column="1" Grid.ColumnSpan="2"
                               ItemsSource="{x:Static vm:SettingsViewModel.CaptionFonts}"
                               SelectedValuePath="Value" SelectedValue="{Binding Settings.CaptionFont}"
-                              IsEnabled="{Binding IsChecked, ElementName=CaptionsCheck}"
+                              ToolTip="Used for the whole screensaver: captions, calendar and controls."
                               VirtualizingPanel.IsVirtualizing="True">
                         <ComboBox.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -335,6 +335,172 @@
                         </ListBox.ItemTemplate>
                     </ListBox>
                 </DockPanel>
+            </TabItem>
+
+            <!-- Calendar -->
+            <TabItem Header="Calendar">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="12" Grid.IsSharedSizeScope="True">
+                        <TextBlock Style="{StaticResource Note}" Margin="0,0,0,8"
+                                   Text="Show your family's calendars between the photos. In Google, Outlook or iCloud, look in the calendar's sharing settings for its iCal (.ics) link and paste it here. An .ics file works too. Calendars higher in this list go first on a day; events with a time stay in time order." />
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Margin="8,0,0,0">
+                                <Button Content="Add calendar" Click="OnAddCalendarClick" />
+                                <Button x:Name="RemoveCalendarButton" Content="Remove" Margin="0,6,0,0" Click="OnRemoveCalendarClick" IsEnabled="False" />
+                                <UniformGrid Columns="2" Margin="0,6,0,0">
+                                    <Button x:Name="CalendarUpButton" Content="▲ Up" Margin="0,0,3,0" Click="OnCalendarUpClick" IsEnabled="False" ToolTip="Show this calendar's events higher up" />
+                                    <Button x:Name="CalendarDownButton" Content="▼ Down" Margin="3,0,0,0" Click="OnCalendarDownClick" IsEnabled="False" ToolTip="Show this calendar's events lower down" />
+                                </UniformGrid>
+                            </StackPanel>
+                            <ListBox x:Name="CalendarList" Height="100" ItemsSource="{Binding Calendars}" SelectionChanged="OnCalendarSelectionChanged"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:CalendarEntry}">
+                                        <StackPanel Orientation="Horizontal" Margin="2">
+                                            <Border Width="14" Height="14" CornerRadius="3" Background="{Binding Color}" Margin="0,0,8,0" />
+                                            <TextBlock Text="{Binding Name}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </DockPanel>
+                        <Grid x:Name="CalendarEditor" Margin="0,8,0,0" IsEnabled="False">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="CalLabel" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="CalValue" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Style="{StaticResource Label}" Text="Name" />
+                            <TextBox Grid.Row="0" Grid.Column="1" x:Name="CalendarNameBox" Margin="0,3"
+                                     Text="{Binding SelectedItem.Name, ElementName=CalendarList, UpdateSourceTrigger=PropertyChanged}" />
+                            <local:ColorButton Grid.Row="0" Grid.Column="2" Margin="8,3,0,3" AutomationProperties.Name="Calendar color"
+                                               Color="{Binding SelectedItem.Color, ElementName=CalendarList, FallbackValue=#9AA5B1}" />
+                            <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Link or file" />
+                            <TextBox Grid.Row="1" Grid.Column="1" x:Name="CalendarLinkBox" Margin="0,3"
+                                     Text="{Binding SelectedItem.Link, ElementName=CalendarList, UpdateSourceTrigger=PropertyChanged}" />
+                            <Button Grid.Row="1" Grid.Column="2" x:Name="TestCalendarButton" Content="Test" Margin="8,3,0,3" Click="OnTestCalendarClick" />
+                            <TextBlock Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" x:Name="CalendarStatusText" TextWrapping="Wrap" Margin="0,2,0,2" />
+                            <TextBlock Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource Note}"
+                                       Text="Keep a private link to yourself: anyone who has it can read the calendar. It's saved only on this PC." />
+                        </Grid>
+
+                        <TextBlock Text="When" FontWeight="SemiBold" Margin="0,8,0,4" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="CalLabel" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="CalValue" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Style="{StaticResource Label}" Text="Show every" />
+                            <Slider Grid.Row="0" Grid.Column="1" x:Name="CalendarEverySlider" TickFrequency="1" Value="{Binding Settings.Calendar.EveryMinutes}" ToolTip="Photos between two showings. All the way left: only when you press K." />
+                            <TextBlock Grid.Row="0" Grid.Column="2" Style="{StaticResource Value}" Text="{Binding Value, ElementName=CalendarEverySlider, Converter={StaticResource MinutesOrNever}}" />
+                            <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Stays up for" />
+                            <Slider Grid.Row="1" Grid.Column="1" x:Name="CalendarShowSlider" TickFrequency="5" Value="{Binding Settings.Calendar.ShowSeconds}" />
+                            <TextBlock Grid.Row="1" Grid.Column="2" Style="{StaticResource Value}" Text="{Binding Value, ElementName=CalendarShowSlider, StringFormat={}{0:0} s}" />
+                        </Grid>
+
+                        <TextBlock Text="What" FontWeight="SemiBold" Margin="0,12,0,4" />
+                        <CheckBox x:Name="ShowCalendarCheck" Content="Show the calendar" IsChecked="{Binding Settings.Calendar.ShowCalendar}" />
+                        <Grid Margin="20,0,0,0" IsEnabled="{Binding IsChecked, ElementName=ShowCalendarCheck}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="CalLabel" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="CalValue" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Style="{StaticResource Label}" Text="Show" />
+                            <ComboBox Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" ItemsSource="{x:Static vm:SettingsViewModel.CalendarRanges}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                      SelectedValue="{Binding Settings.Calendar.Range}" x:Name="CalendarRangeBox" />
+                            <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Weeks after this one" />
+                            <Slider Grid.Row="1" Grid.Column="1" x:Name="FutureWeeksSlider" TickFrequency="1" Value="{Binding Settings.Calendar.FutureWeeks}" ToolTip="Only when showing weeks, not the month." />
+                            <TextBlock Grid.Row="1" Grid.Column="2" Style="{StaticResource Value}" Text="{Binding Value, ElementName=FutureWeeksSlider, StringFormat={}{0:0}}" />
+                            <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="Weeks start on" />
+                            <ComboBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" ItemsSource="{x:Static vm:SettingsViewModel.WeekStarts}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                      SelectedValue="{Binding Settings.Calendar.WeekStart}" />
+                        </Grid>
+                        <CheckBox x:Name="ShowAgendaCheck" Content="Show the agenda (a list of what's coming up)" IsChecked="{Binding Settings.Calendar.ShowAgenda}" />
+                        <Grid Margin="20,0,0,0" IsEnabled="{Binding IsChecked, ElementName=ShowAgendaCheck}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="CalLabel" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="CalValue" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Style="{StaticResource Label}" Text="Agenda goes" />
+                            <ComboBox Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" ItemsSource="{x:Static vm:SettingsViewModel.AgendaSides}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                      SelectedValue="{Binding Settings.Calendar.AgendaSide}" />
+                            <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Agenda width" />
+                            <Slider Grid.Row="1" Grid.Column="1" x:Name="AgendaWidthSlider" TickFrequency="1" Value="{Binding Settings.Calendar.AgendaWidthPercent}" IsEnabled="{Binding IsChecked, ElementName=ShowCalendarCheck}" ToolTip="How much of the screen's width the agenda takes beside the calendar. On an upright screen it goes above or below instead, across the full width." />
+                            <TextBlock Grid.Row="1" Grid.Column="2" Style="{StaticResource Value}" Text="{Binding Value, ElementName=AgendaWidthSlider, StringFormat={}{0:0} %}" />
+                        </Grid>
+
+                        <TextBlock Text="Text size" FontWeight="SemiBold" Margin="0,12,0,4" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="CalLabel" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="CalValue" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Style="{StaticResource Label}" Text="Calendar" />
+                            <Slider Grid.Row="0" Grid.Column="1" x:Name="CalendarFontSlider" TickFrequency="10" Value="{Binding Settings.Calendar.CalendarFontPercent}" />
+                            <TextBlock Grid.Row="0" Grid.Column="2" Style="{StaticResource Value}" Text="{Binding Value, ElementName=CalendarFontSlider, StringFormat={}{0:0} %}" />
+                            <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Agenda" />
+                            <Slider Grid.Row="1" Grid.Column="1" x:Name="AgendaFontSlider" TickFrequency="10" Value="{Binding Settings.Calendar.AgendaFontPercent}" />
+                            <TextBlock Grid.Row="1" Grid.Column="2" Style="{StaticResource Value}" Text="{Binding Value, ElementName=AgendaFontSlider, StringFormat={}{0:0} %}" />
+                            <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="Event details" />
+                            <Slider Grid.Row="2" Grid.Column="1" x:Name="DetailFontSlider" TickFrequency="10" Value="{Binding Settings.Calendar.DetailFontPercent}" />
+                            <TextBlock Grid.Row="2" Grid.Column="2" Style="{StaticResource Value}" Text="{Binding Value, ElementName=DetailFontSlider, StringFormat={}{0:0} %}" />
+                            <TextBlock Grid.Row="3" Grid.ColumnSpan="3" Style="{StaticResource Note}" Text="The font itself is on the Display tab. It's the same for the whole screensaver." />
+                        </Grid>
+
+                        <TextBlock Text="Colors" FontWeight="SemiBold" Margin="0,8,0,4" />
+                        <Grid HorizontalAlignment="Left">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource Label}" Text="Today" />
+                            <local:ColorButton Grid.Row="0" Grid.Column="1" Margin="0,3,24,3" Color="{Binding Settings.Calendar.TodayColor}" AutomationProperties.Name="Today" />
+                            <TextBlock Grid.Row="0" Grid.Column="2" Style="{StaticResource Label}" Text="Outline around today" />
+                            <local:ColorButton Grid.Row="0" Grid.Column="3" Margin="0,3,24,3" Color="{Binding Settings.Calendar.TodayOutlineColor}" AutomationProperties.Name="Outline around today" />
+                            <TextBlock Grid.Row="1" Grid.Column="0" Style="{StaticResource Label}" Text="Background" />
+                            <local:ColorButton Grid.Row="1" Grid.Column="1" Margin="0,3,24,3" Color="{Binding Settings.Calendar.BackgroundColor}" AutomationProperties.Name="Background" />
+                            <TextBlock Grid.Row="1" Grid.Column="2" Style="{StaticResource Label}" Text="Lines" />
+                            <local:ColorButton Grid.Row="1" Grid.Column="3" Margin="0,3,24,3" Color="{Binding Settings.Calendar.LineColor}" AutomationProperties.Name="Lines" />
+                            <TextBlock Grid.Row="2" Grid.Column="0" Style="{StaticResource Label}" Text="Text" />
+                            <local:ColorButton Grid.Row="2" Grid.Column="1" Margin="0,3,24,3" Color="{Binding Settings.Calendar.TextColor}" AutomationProperties.Name="Text" />
+                            <TextBlock Grid.Row="2" Grid.Column="2" Style="{StaticResource Label}" Text="Headings" />
+                            <local:ColorButton Grid.Row="2" Grid.Column="3" Margin="0,3,24,3" Color="{Binding Settings.Calendar.HeadingColor}" AutomationProperties.Name="Headings" />
+                        </Grid>
+                    </StackPanel>
+                </ScrollViewer>
             </TabItem>
 
             <!-- Hidden -->

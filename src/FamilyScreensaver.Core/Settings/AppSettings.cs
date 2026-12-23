@@ -84,7 +84,10 @@ public sealed class AppSettings
 
     public bool ShowCaptions { get; set; } = true;
 
-    /// <summary>Caption font family; empty = the default, Arial.</summary>
+    /// <summary>
+    /// The font for the whole screensaver: captions, calendar and controls. Empty = the default, Arial.
+    /// (Named when only captions used it; kept so existing settings files still load.)
+    /// </summary>
     public string CaptionFont { get; set; } = "";
 
     /// <summary>Caption text size relative to normal, in percent (captions also scale with the tile).</summary>
@@ -110,6 +113,9 @@ public sealed class AppSettings
     /// <summary>For <see cref="StartLocationView.AroundPlace"/> / <see cref="StartLocationView.NotAroundPlace"/>: the place's name.</summary>
     public string StartPlace { get; set; } = "";
 
+    /// <summary>The family calendar.</summary>
+    public CalendarSettings Calendar { get; set; } = new();
+
     /// <summary>The user's Pictures folder (follows OneDrive/known-folder redirection).</summary>
     public static string DefaultPicturesFolder()
     {
@@ -125,6 +131,7 @@ public sealed class AppSettings
         copy.Folders = new List<string>(Folders ?? new List<string>());
         copy.Home = Home?.Clone();
         copy.Places = (Places ?? new List<SavedPlace>()).Select(p => p.Clone()).ToList();
+        copy.Calendar = (Calendar ?? new CalendarSettings()).Clone();
         return copy;
     }
 
@@ -158,6 +165,8 @@ public sealed class AppSettings
     public void Normalize()
     {
         Folders = NormalizeFolders(Folders);
+        Calendar ??= new CalendarSettings();
+        Calendar.Normalize();
 
         if (!Enum.IsDefined(DisplayStyle))
             DisplayStyle = DisplayStyle.Wall;

@@ -255,4 +255,14 @@ public class InputStateMachineTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new InputStateMachine(TimeSpan.Zero));
         Assert.Throws<ArgumentOutOfRangeException>(() => new InputStateMachine(Timeout, moveThreshold: -1));
     }
+
+    [Fact]
+    public void K_ShowsTheCalendar_OnTheFirstPress()
+    {
+        var input = new InputStateMachine(TimeSpan.FromSeconds(5));
+        var now = new DateTime(2027, 1, 6, 12, 0, 0);
+        Assert.Equal(SaverCommand.ToggleCalendar, input.OnKey(SaverKey.Calendar, now));
+        Assert.Equal(SaverMode.Interactive, input.Mode);
+        Assert.Equal(SaverCommand.ToggleCalendar, input.OnKey(SaverKey.Calendar, now.AddSeconds(1)));
+    }
 }

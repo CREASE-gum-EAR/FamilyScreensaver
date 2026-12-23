@@ -98,6 +98,9 @@
         <!-- One photo or video filling the screen (F). -->
         <Grid x:Name="FullScreenLayer" Visibility="Collapsed" Background="Black" />
 
+        <!-- The family calendar (K, or on its timer), over the photos. -->
+        <Grid x:Name="CalendarLayer" Visibility="Collapsed" Opacity="0" />
+
         <!-- Text overlays, scaled with the screen so they read the same on 1080p and 4K. -->
         <Grid x:Name="OverlayRoot">
 
@@ -237,7 +240,7 @@
                     </Grid.ColumnDefinitions>
                     <Grid.RowDefinitions>
                         <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
-                        <RowDefinition /><RowDefinition /><RowDefinition />
+                        <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
                     </Grid.RowDefinitions>
                     <TextBlock Grid.Row="0" Style="{StaticResource KeyText}" Text="Space" />
                     <TextBlock Grid.Row="0" Grid.Column="1" Style="{StaticResource ActionText}" TextWrapping="Wrap">
@@ -261,6 +264,8 @@
                     <TextBlock Grid.Row="6" Grid.Column="1" Style="{StaticResource ActionText}" TextWrapping="Wrap">
                         <Run Text="Keep the screen on" /><Run x:Name="KeepAwakeState" Foreground="#FF9FD0FF" />
                     </TextBlock>
+                    <TextBlock Grid.Row="7" Style="{StaticResource KeyText}" Text="K" />
+                    <TextBlock Grid.Row="7" Grid.Column="1" Style="{StaticResource ActionText}" Text="Family calendar" />
                 </Grid>
 
                 <!-- Feedback -->

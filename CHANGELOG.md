@@ -6,11 +6,15 @@ What changed in each version, newest first. Work that hasn't been released yet g
 
 ### Added
 
+- A family calendar and agenda that come up over the photos every so often, on every screen. Add your calendars in Settings › Calendar with their iCal links (Google, Outlook, iCloud) or .ics files, and choose the weeks or month shown, how often, how long, the agenda's width, text sizes and colors. Calendars higher in the list go first on a day. (#1)
+- **K** shows the calendar at any time. Arrow keys, brackets or the wheel scroll it, and clicking an event opens its details. (#1)
 - If a photo folder can't be found when the screensaver starts, it lists your folders and marks the missing ones before the photos begin. If none can be found, the list stays up instead of a blank screen. (#3)
 - Photos from a missing folder start appearing by themselves once it's back. (#3)
 
 ### Changed
 
+- The screensaver now goes online if you add a calendar link, and only to fetch that calendar. Without one it stays fully offline. (#1)
+- The font you choose in Settings › Display is used for the whole screensaver, not just captions. (#1)
 - A photo or video shown full screen stays up until you close it, instead of timing out. (#2)
 - The monitors turn off at the time set in Windows even while a full-screen video is playing; press Q to keep them on. (#2)
 

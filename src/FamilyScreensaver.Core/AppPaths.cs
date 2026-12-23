@@ -23,4 +23,7 @@ public static class AppPaths
     public static string SettingsFile => Path.Combine(DataDirectory, "settings.json");
     public static string IndexFile => Path.Combine(DataDirectory, "index.json");
     public static string MarksFile => Path.Combine(DataDirectory, "marks.json");
+
+    /// <summary>The last good copy of each calendar.</summary>
+    public static string CalendarFolder => Path.Combine(DataDirectory, "calendars");
 }

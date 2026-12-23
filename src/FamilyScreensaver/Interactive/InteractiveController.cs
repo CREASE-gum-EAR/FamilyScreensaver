@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using FamilyScreensaver.Calendars;
 using FamilyScreensaver.Core.Diagnostics;
 using FamilyScreensaver.Core.Geo;
 using FamilyScreensaver.Core.Input;
@@ -37,6 +38,7 @@ internal sealed class InteractiveController : IDisposable
     private readonly ImageLoader _loader;
     private readonly VideoTileController _videos;
     private readonly PlaceNames _places;
+    private readonly CalendarController _calendar;
     private readonly IReadOnlyList<LocationFilter> _locationCycle;
     private readonly Dictionary<SaverWindow, FullScreenViewer> _viewers = new();
     private readonly KeepAwakeSchedule _keepAwake = new();
@@ -53,11 +55,13 @@ internal sealed class InteractiveController : IDisposable
     private int _ticks;
 
     public InteractiveController(IReadOnlyList<SaverWindow> windows, InputController input, MediaLibrary library,
-        ImageLoader loader, VideoTileController videos, PlaceNames places, AppSettings settings,
+        ImageLoader loader, VideoTileController videos, PlaceNames places, CalendarController calendar, AppSettings settings,
         Func<SaverWindow?, (IReadOnlyList<SaverWindow> Changed, DisplayStyle Style)> nextStyle)
     {
         _nextStyle = nextStyle;
         _places = places;
+        _calendar = calendar;
+        _calendar.OpenChanged += (_, _) => UpdateHold();
         _locationCycle = LocationFilter.Cycle(settings.Home, settings.Places);
         _windows = windows;
         _input = input;
@@ -75,9 +79,11 @@ internal sealed class InteractiveController : IDisposable
         }
 
         _input.CommandReceived += OnCommand;
-        // Esc in full screen closes it, like F; only Esc twice outside full screen exits.
+        // Esc closes what is open (full screen, a calendar event); only Esc twice outside those exits.
         _input.EscapeHandler = () =>
         {
+            if (_calendar.CloseEvent())
+                return true;
             if (!_viewers.Values.Any(v => v.IsOpen))
                 return false;
             ToggleFullScreen();
@@ -145,8 +151,11 @@ internal sealed class InteractiveController : IDisposable
     {
         try
         {
+            if (_calendar.OnCommand(command))
+                return;
             switch (command)
             {
+                case SaverCommand.ToggleCalendar: ToggleCalendar(); break;
                 case SaverCommand.SelectLeft: Navigate(NavDirection.Left); break;
                 case SaverCommand.SelectRight: Navigate(NavDirection.Right); break;
                 case SaverCommand.SelectUp: Navigate(NavDirection.Up); break;
@@ -186,6 +195,11 @@ internal sealed class InteractiveController : IDisposable
         if (_guideWindow is not null)
             return; // the guide covers the photos; the mouse only scrolls it
         _pointerWindow = e.Window;
+        if (_calendar.IsShowing)
+        {
+            _calendar.OnPointer(e);
+            return;
+        }
         bool fullScreen = _viewers[e.Window].IsOpen;
         switch (e.Action)
         {
@@ -985,6 +999,27 @@ internal sealed class InteractiveController : IDisposable
         }
     }
 
+    /// <summary>K: the family calendar on every screen, or back to the photos.</summary>
+    private void ToggleCalendar()
+    {
+        if (!_calendar.IsShowing)
+        {
+            if (_calendar.NothingToShow is { } why)
+            {
+                ToastOn(MessageWindow, why);
+                return;
+            }
+            // It covers the photos, so whatever was open or playing sound there stops.
+            foreach (FullScreenViewer viewer in _viewers.Values)
+                viewer.Close();
+            if (_videos.AudioTile is { } tile)
+                _videos.ToggleAudio(tile);
+            ClearSelection();
+        }
+        _calendar.Toggle();
+        UpdateHold();
+    }
+
     private static readonly TimeSpan VideoJump = TimeSpan.FromSeconds(10);
 
     private FullScreenViewer? OpenVideoViewer => _viewers.Values.FirstOrDefault(v => v.IsOpen && v.HasVideo);
@@ -1066,11 +1101,11 @@ internal sealed class InteractiveController : IDisposable
     }
 
     /// <summary>
-    /// Don't time out of interactive mode while something is full screen, a video has sound or the guide is
-    /// open. Windows' own display-off time still applies (see <see cref="UpdateDisplayRest"/>).
+    /// Don't time out of interactive mode while something is full screen, a video has sound, or the guide or
+    /// a calendar event is open. Windows' own display-off time still applies (see <see cref="UpdateDisplayRest"/>).
     /// </summary>
     private void UpdateHold() =>
-        _input.HoldInteractive = _guideWindow is not null || _videos.AudioTile is not null || _viewers.Values.Any(v => v.IsOpen);
+        _input.HoldInteractive = _guideWindow is not null || _calendar.IsEventOpen || _videos.AudioTile is not null || _viewers.Values.Any(v => v.IsOpen);
 
     private static void ToastOn(SaverWindow window, string text) => window.ShowToast(text);
 
