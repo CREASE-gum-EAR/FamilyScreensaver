@@ -29,6 +29,10 @@ public static class CalendarPages
         return new CalendarPage(first, (days + 6) / 7, month);
     }
 
+    /// <summary>Whether <paramref name="day"/> shows its month's name: on both sides of where two months meet, and on the page's first day.</summary>
+    public static bool NamesMonth(CalendarPage page, DateOnly day) =>
+        day == page.First || day.Day == 1 || day.AddDays(1).Day == 1;
+
     /// <summary>Keeps <paramref name="offset"/> within the dates that events were worked out for.</summary>
     public static int ClampOffset(CalendarSettings settings, DateOnly today, int offset)
     {

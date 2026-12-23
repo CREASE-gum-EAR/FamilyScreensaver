@@ -229,6 +229,14 @@ public class CalendarPagesTests
     }
 
     [Fact]
+    public void MonthNames_ShowWhereTwoMonthsMeet()
+    {
+        var page = new CalendarPage(new(2027, 2, 14), 4, null);
+        DateOnly[] named = Enumerable.Range(0, 28).Select(page.First.AddDays).Where(d => CalendarPages.NamesMonth(page, d)).ToArray();
+        Assert.Equal(new DateOnly[] { new(2027, 2, 14), new(2027, 2, 28), new(2027, 3, 1) }, named);
+    }
+
+    [Fact]
     public void Scrolling_StopsWhereTheEventsDo()
     {
         foreach (CalendarRange range in Enum.GetValues<CalendarRange>())

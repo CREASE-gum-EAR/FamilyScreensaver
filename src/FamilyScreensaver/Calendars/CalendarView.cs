@@ -156,6 +156,12 @@ internal sealed class CalendarView : Grid
         SetRow(headings, 1);
         pane.Children.Add(headings);
 
+        // "31 December", or "31 Dec" on every day when the full name could be too wide for the column.
+        TextBlock widest = Text("30 September", font * 1.05, _text, bold: true);
+        widest.FontFamily = (FontFamily)GetValue(TextBlock.FontFamilyProperty);
+        widest.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        string monthFormat = widest.DesiredSize.Width <= size.Width / 7 - 12 ? "d MMMM" : "d MMM";
+
         for (int w = 0; w < page.Weeks; w++)
         {
             DateOnly first = page.First.AddDays(w * 7);
@@ -177,8 +183,8 @@ internal sealed class CalendarView : Grid
                 SetColumn(cell, c);
                 row.Children.Add(cell);
 
-                string number = day.Day == 1 || (w == 0 && c == 0)
-                    ? day.ToString("MMM d", CultureInfo.CurrentCulture)
+                string number = CalendarPages.NamesMonth(page, day)
+                    ? day.ToString(monthFormat, CultureInfo.CurrentCulture)
                     : day.Day.ToString(CultureInfo.CurrentCulture);
                 TextBlock date = Text(number, font * 1.05, isToday ? _text : _heading, bold: isToday);
                 date.Margin = new Thickness(8, font * 0.25, 4, 0);
