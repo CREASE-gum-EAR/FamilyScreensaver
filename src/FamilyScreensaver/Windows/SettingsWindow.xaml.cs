@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using FamilyScreensaver.Core;
+using FamilyScreensaver.Core.Calendars;
 using FamilyScreensaver.Core.Diagnostics;
 using FamilyScreensaver.Core.Geo;
 using FamilyScreensaver.Core.Media;
@@ -37,6 +38,12 @@ public partial class SettingsWindow : Window
         SetRange(FavoriteSlider, SettingLimits.BoostMin, SettingLimits.BoostMax);
         SetRange(OnThisDaySlider, SettingLimits.BoostMin, SettingLimits.BoostMax);
         SetRange(WindowSlider, SettingLimits.OnThisDayWindowDaysMin, SettingLimits.OnThisDayWindowDaysMax);
+
+        SetRange(CalendarEverySlider, CalendarSettings.EveryMinutesMin, CalendarSettings.EveryMinutesMax);
+        SetRange(CalendarShowSlider, CalendarSettings.ShowSecondsMin, CalendarSettings.ShowSecondsMax);
+        SetRange(FutureWeeksSlider, CalendarSettings.FutureWeeksMin, CalendarSettings.FutureWeeksMax);
+        foreach (Slider slider in new[] { CalendarFontSlider, AgendaFontSlider, DetailFontSlider })
+            SetRange(slider, CalendarSettings.FontPercentMin, CalendarSettings.FontPercentMax);
 
         SetModel(new SettingsViewModel(_store.Load()));
         LoadHiddenItems();
@@ -240,6 +247,67 @@ public partial class SettingsWindow : Window
         }
     }
 
+    // ---------- Calendars ----------
+
+    private CalendarEntry? SelectedCalendar => CalendarList.SelectedItem as CalendarEntry;
+
+    private void OnCalendarSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        CalendarEditor.IsEnabled = RemoveCalendarButton.IsEnabled = SelectedCalendar is not null;
+        CalendarStatusText.Text = "";
+    }
+
+    private void OnAddCalendarClick(object sender, RoutedEventArgs e)
+    {
+        string color = CalendarSettings.SourceColors.FirstOrDefault(c => _model.Calendars.All(x => x.Color != c)) ?? CalendarSettings.SourceColors[0];
+        var entry = new CalendarEntry(new CalendarSource { Name = "New calendar", Color = color });
+        _model.Calendars.Add(entry);
+        CalendarList.SelectedItem = entry;
+        CalendarList.ScrollIntoView(entry);
+        CalendarNameBox.Focus();
+        CalendarNameBox.SelectAll();
+    }
+
+    private void OnRemoveCalendarClick(object sender, RoutedEventArgs e)
+    {
+        if (SelectedCalendar is { } entry)
+            _model.Calendars.Remove(entry);
+    }
+
+    /// <summary>Fetches the selected calendar now, to check its link.</summary>
+    private async void OnTestCalendarClick(object sender, RoutedEventArgs e)
+    {
+        if (SelectedCalendar is not { } entry)
+            return;
+        CalendarSource source = entry.ToSource();
+        TestCalendarButton.IsEnabled = false;
+        CalendarStatusText.Text = "Checking…";
+        string result;
+        try
+        {
+            string text = await CalendarDownload.GetAsync(source.Link, CancellationToken.None);
+            List<CalendarItem> items = await Task.Run(() => CalendarReader.Read(text, source, DateTime.Today, DateTime.Today.AddDays(30)));
+            result = items.Count switch
+            {
+                0 => "It works. Nothing is on it for the next 30 days.",
+                1 => $"It works: 1 event in the next 30 days ({items[0].Title}).",
+                _ => $"It works: {items.Count:N0} events in the next 30 days, starting with {items[0].Title}.",
+            };
+        }
+        catch (Exception ex) when (ex is CalendarException or FormatException)
+        {
+            result = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Testing a calendar failed: {ex.GetType().Name}."); // the message could contain the secret link
+            result = "This calendar couldn't be read.";
+        }
+        TestCalendarButton.IsEnabled = true;
+        if (SelectedCalendar == entry)
+            CalendarStatusText.Text = result;
+    }
+
     // ---------- Hidden items ----------
 
     private readonly System.Collections.ObjectModel.ObservableCollection<HiddenEntry> _hidden = new();
@@ -379,6 +447,7 @@ public partial class SettingsWindow : Window
         {
             Folders = current.Folders, Home = current.Home, Places = current.Places,
             StartLocation = current.StartLocation, StartPlace = current.StartPlace,
+            Calendar = new CalendarSettings { Sources = current.Calendar.Sources },
         };
         SetModel(new SettingsViewModel(defaults));
         _ = NamePlacesAsync();

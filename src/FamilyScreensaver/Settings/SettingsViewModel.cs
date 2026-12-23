@@ -53,11 +53,33 @@ public sealed class SettingsViewModel
         Places = new ObservableCollection<PlaceEntry>(
             new[] { PlaceEntry.ForHome(Settings.Home) }.Concat(Settings.Places.Select(PlaceEntry.ForPlace)));
 
+        Calendars = new ObservableCollection<CalendarEntry>(Settings.Calendar.Sources.Select(s => new CalendarEntry(s)));
+
         RefreshStartChoices();
         SelectedStart = StartChoices.FirstOrDefault(c => c.View == Settings.StartLocation &&
                             (c.Place is null || string.Equals(c.Place.Name, Settings.StartPlace, StringComparison.OrdinalIgnoreCase)))
                         ?? StartChoices[0];
     }
+
+    public ObservableCollection<CalendarEntry> Calendars { get; }
+
+    public static IReadOnlyList<Choice<CalendarRange>> CalendarRanges { get; } = new[]
+    {
+        new Choice<CalendarRange>(CalendarRange.Weeks, "This week and the weeks after it"),
+        new Choice<CalendarRange>(CalendarRange.Month, "The current month"),
+    };
+
+    public static IReadOnlyList<Choice<AgendaSide>> AgendaSides { get; } = new[]
+    {
+        new Choice<AgendaSide>(AgendaSide.Left, "Left of the calendar"),
+        new Choice<AgendaSide>(AgendaSide.Right, "Right of the calendar"),
+    };
+
+    public static IReadOnlyList<Choice<DayOfWeek>> WeekStarts { get; } = new[]
+    {
+        new Choice<DayOfWeek>(DayOfWeek.Sunday, "Sunday"),
+        new Choice<DayOfWeek>(DayOfWeek.Monday, "Monday"),
+    };
 
     /// <summary>Home (always first), then the other saved places.</summary>
     public ObservableCollection<PlaceEntry> Places { get; }
@@ -164,6 +186,7 @@ public sealed class SettingsViewModel
                               .Select(p => p.ToSavedPlace())
                               .OfType<SavedPlace>()
                               .ToList();
+        result.Calendar.Sources = Calendars.Select(c => c.ToSource()).ToList();
         StartChoice start = SelectedStart ?? StartChoices[0];
         result.StartLocation = start.View;
         result.StartPlace = start.Place?.Name.Trim() ?? "";
