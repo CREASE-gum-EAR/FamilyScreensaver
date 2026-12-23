@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using FamilyScreensaver.Core.Settings;
 
 namespace FamilyScreensaver.Core.Calendars;
@@ -8,8 +10,11 @@ public sealed record CalendarPage(DateOnly First, int Weeks, DateOnly? Month)
     public DateOnly Last => First.AddDays(Weeks * 7 - 1);
 }
 
-/// <summary>Where an event goes in a week's row: from <see cref="Column"/> across <see cref="Span"/> days, in line <see cref="Line"/>.</summary>
-public sealed record WeekEntry(CalendarItem Item, int Column, int Span, int Line, bool FromEarlier, bool GoesOn);
+/// <summary>
+/// Where an event goes in a week's row: from <see cref="Column"/> across <see cref="Span"/> days, starting in line
+/// <see cref="Line"/> and <see cref="Lines"/> lines tall.
+/// </summary>
+public sealed record WeekEntry(CalendarItem Item, int Column, int Span, int Line, bool FromEarlier, bool GoesOn, int Lines = 1);
 
 /// <summary>Works out which days the calendar shows, and which line of a day each event goes on.</summary>
 public static class CalendarPages
@@ -44,32 +49,72 @@ public static class CalendarPages
     }
 
     /// <summary>
-    /// The events of the week starting <paramref name="first"/>. Events over several days come first so their
-    /// bars line up, then all-day ones, then by time; each takes the first line free on all of its days.
+    /// The events of the week starting <paramref name="first"/>. Bars come first, in the order of the user's
+    /// calendars and then the longest first; then the rest by time. Each takes the first place free on all of its days.
     /// </summary>
-    public static List<WeekEntry> Week(IEnumerable<CalendarItem> items, DateOnly first)
+    /// <param name="linesFor">How many lines an event needs; one each if left out.</param>
+    public static List<WeekEntry> Week(IEnumerable<CalendarItem> items, DateOnly first, Func<WeekEntry, int>? linesFor = null)
     {
         DateOnly last = first.AddDays(6);
         var taken = new List<bool[]>();
         var result = new List<WeekEntry>();
         foreach (CalendarItem item in items
                      .Where(i => i.FirstDay <= last && i.LastDay >= first)
-                     .OrderByDescending(i => i.LastDay.DayNumber - i.FirstDay.DayNumber)
-                     .ThenByDescending(i => i.AllDay)
-                     .ThenBy(i => i.Start))
+                     .OrderByDescending(i => i.IsBar)
+                     .ThenBy(i => i.IsBar ? i.Order : 0)
+                     .ThenByDescending(i => i.LastDay.DayNumber - i.FirstDay.DayNumber)
+                     .ThenBy(i => i.Start)
+                     .ThenBy(i => i.Order))
         {
             int from = Math.Max(0, item.FirstDay.DayNumber - first.DayNumber);
             int to = Math.Min(6, item.LastDay.DayNumber - first.DayNumber);
+            var entry = new WeekEntry(item, from, to - from + 1, 0, item.FirstDay < first, item.LastDay > last);
+            int tall = Math.Max(1, linesFor?.Invoke(entry) ?? 1);
             int line = 0;
-            while (line < taken.Count && Enumerable.Range(from, to - from + 1).Any(c => taken[line][c]))
+            while (Enumerable.Range(line, tall).Any(l => l < taken.Count && taken[l].AsSpan(from, entry.Span).Contains(true)))
                 line++;
-            if (line == taken.Count)
+            while (taken.Count < line + tall)
                 taken.Add(new bool[7]);
-            for (int c = from; c <= to; c++)
-                taken[line][c] = true;
-            result.Add(new WeekEntry(item, from, to - from + 1, line, item.FirstDay < first, item.LastDay > last));
+            for (int l = line; l < line + tall; l++)
+                Array.Fill(taken[l], true, from, entry.Span);
+            result.Add(entry with { Line = line, Lines = tall });
         }
         return result;
+    }
+
+    /// <summary>
+    /// <see cref="Week"/> and <see cref="Fit"/> together, for titles that may wrap. Where a day is too full, its
+    /// titles go back to one line, the last ones first, because showing another event matters more.
+    /// </summary>
+    public static (List<WeekEntry> Week, IReadOnlyList<WeekEntry> Shown, int[] More) Arrange(
+        IReadOnlyList<CalendarItem> items, DateOnly first, int lines, Func<WeekEntry, int> linesFor)
+    {
+        var oneLine = new HashSet<CalendarItem>(ReferenceEqualityComparer.Instance);
+        while (true)
+        {
+            List<WeekEntry> week = Week(items, first, e => oneLine.Contains(e.Item) ? 1 : linesFor(e));
+            (IReadOnlyList<WeekEntry> shown, int[] more) = Fit(week, lines);
+            WeekEntry? shrink = week.LastOrDefault(e => e.Lines > 1 && more.AsSpan(e.Column, e.Span).ContainsAnyExcept(0));
+            if (shrink is null)
+                return (week, shown, more);
+            oneLine.Add(shrink.Item);
+        }
+    }
+
+    /// <summary><paramref name="text"/> with invisible places to break after every character, so it wraps mid-word and fills each line.</summary>
+    public static string BreakAnywhere(string text)
+    {
+        var result = new StringBuilder(text.Length * 2);
+        TextElementEnumerator characters = StringInfo.GetTextElementEnumerator(text);
+        while (characters.MoveNext())
+        {
+            string character = characters.GetTextElement();
+            // Not before a space, or it would start the next line.
+            if (result.Length > 0 && !char.IsWhiteSpace(character[0]))
+                result.Append('\u200B');
+            result.Append(character);
+        }
+        return result.ToString();
     }
 
     /// <summary>
@@ -80,14 +125,14 @@ public static class CalendarPages
     {
         lines = Math.Max(1, lines);
         var crowded = new bool[7];
-        foreach (WeekEntry e in week.Where(e => e.Line >= lines))
+        foreach (WeekEntry e in week.Where(e => e.Line + e.Lines > lines))
             Array.Fill(crowded, true, e.Column, e.Span);
 
         var shown = new List<WeekEntry>();
         var more = new int[7];
         foreach (WeekEntry e in week)
         {
-            if (e.Line < lines - 1 || (e.Line == lines - 1 && !crowded.Skip(e.Column).Take(e.Span).Any(c => c)))
+            if (e.Line + e.Lines < lines || (e.Line + e.Lines == lines && !crowded.Skip(e.Column).Take(e.Span).Any(c => c)))
             {
                 shown.Add(e);
                 continue;

@@ -284,6 +284,47 @@ public class CalendarPagesTests
     }
 
     [Fact]
+    public void Week_FollowsTheOrderOfTheCalendars_ButKeepsTimesInOrder()
+    {
+        CalendarItem low = Item("Low, long", "2027-01-04", "2027-01-07", allDay: true) with { Order = 1 };
+        CalendarItem high = Item("High, short", "2027-01-04", "2027-01-05", allDay: true);
+        CalendarItem early = Item("Early", "2027-01-04 08:00", "2027-01-04 09:00") with { Order = 1 };
+        CalendarItem tieLow = Item("Tie, low", "2027-01-04 10:00", "2027-01-04 12:00") with { Order = 1 };
+        CalendarItem tieHigh = Item("Tie, high", "2027-01-04 10:00", "2027-01-04 11:00");
+
+        List<WeekEntry> week = CalendarPages.Week(new[] { tieLow, early, low, tieHigh, high }, new(2027, 1, 3));
+
+        Assert.Equal(new[] { high, low, early, tieHigh, tieLow }, week.OrderBy(e => e.Line).Select(e => e.Item));
+    }
+
+    [Fact]
+    public void Arrange_WrapsTitles_UnlessThatWouldHideAnEvent()
+    {
+        var items = new List<CalendarItem>();
+        for (int i = 0; i < 3; i++)
+            items.Add(Item($"Monday {i}", $"2027-01-04 {9 + i:00}:00", $"2027-01-04 {10 + i:00}:00"));
+        items.Add(Item("Friday", "2027-01-08 09:00", "2027-01-08 10:00"));
+
+        (_, IReadOnlyList<WeekEntry> roomy, int[] none) = CalendarPages.Arrange(items, new(2027, 1, 3), 6, _ => 2);
+        Assert.Equal(new[] { 0, 2, 4 }, roomy.Where(e => e.Column == 1).Select(e => e.Line));
+        Assert.All(none, n => Assert.Equal(0, n));
+
+        // Monday's last two give up their second line; Friday has room.
+        (_, IReadOnlyList<WeekEntry> tight, none) = CalendarPages.Arrange(items, new(2027, 1, 3), 4, _ => 2);
+        Assert.Equal(new[] { (0, 2), (2, 1), (3, 1) }, tight.Where(e => e.Column == 1).Select(e => (e.Line, e.Lines)));
+        Assert.Equal(2, tight.Single(e => e.Column == 5).Lines);
+        Assert.All(none, n => Assert.Equal(0, n));
+
+        (_, IReadOnlyList<WeekEntry> full, int[] more) = CalendarPages.Arrange(items, new(2027, 1, 3), 2, _ => 2);
+        Assert.Equal(2, more[1]);
+        Assert.Equal(1, full.Single(e => e.Column == 1).Lines);
+    }
+
+    [Fact]
+    public void BreakAnywhere_KeepsCharactersWhole_AndSpacesOnTheirLine() =>
+        Assert.Equal("a\u200Bb \u200Bc\u200B👨‍👩‍👧\u200Bé", CalendarPages.BreakAnywhere("ab c👨‍👩‍👧é"));
+
+    [Fact]
     public void Agenda_StartsWithWhatIsOnNow()
     {
         CalendarItem trip = Item("Trip", "2027-01-01", "2027-01-09", allDay: true);

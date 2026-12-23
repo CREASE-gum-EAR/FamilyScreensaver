@@ -153,7 +153,7 @@ public sealed class CalendarFeeds
     private void Publish()
     {
         Snapshot = new CalendarSnapshot(
-            _items.SelectMany(i => i).OrderBy(i => i.Start).ThenByDescending(i => i.End).ToArray(),
+            _items.SelectMany((list, order) => list.Select(i => i with { Order = order })).OrderBy(i => i.Start).ThenBy(i => i.Order).ThenByDescending(i => i.End).ToArray(),
             _sources.Select((s, i) => new CalendarStatus(s.Name, _updated[i], _problems[i])).ToArray());
         Changed?.Invoke(this, EventArgs.Empty);
     }

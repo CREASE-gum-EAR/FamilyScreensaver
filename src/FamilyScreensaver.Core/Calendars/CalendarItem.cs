@@ -7,6 +7,9 @@ namespace FamilyScreensaver.Core.Calendars;
 public sealed record CalendarItem(
     string Calendar, string Color, string Title, string Place, string Notes, DateTime Start, DateTime End, bool AllDay)
 {
+    /// <summary>Its calendar's place in the user's list, 0 at the top. Higher calendars go first.</summary>
+    public int Order { get; init; }
+
     public DateOnly FirstDay => DateOnly.FromDateTime(Start);
 
     public DateOnly LastDay => DateOnly.FromDateTime(End > Start ? End.AddTicks(-1) : Start);

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 using FamilyScreensaver.Core.Calendars;
@@ -194,12 +195,12 @@ internal sealed class CalendarView : Grid
                 row.Children.Add(date);
             }
 
-            List<WeekEntry> week = CalendarPages.Week(state.Snapshot.Items, first);
-            (IReadOnlyList<WeekEntry> shown, int[] more) = CalendarPages.Fit(week, lines);
+            (List<WeekEntry> week, IReadOnlyList<WeekEntry> shown, int[] more) = CalendarPages.Arrange(
+                state.Snapshot.Items, first, lines, e => FitsOneLine(e, font, size.Width / 7) ? 1 : 2);
             foreach (WeekEntry entry in shown)
             {
                 FrameworkElement element = Entry(entry, font);
-                element.Height = lineHeight - 3;
+                element.Height = entry.Lines * lineHeight - 3;
                 element.VerticalAlignment = VerticalAlignment.Top;
                 element.Margin = new Thickness(entry.FromEarlier ? 0 : 5, dateHeight + entry.Line * lineHeight, entry.GoesOn ? 0 : 5, 0);
                 bool outside = Enumerable.Range(entry.Column, entry.Span).All(c => Outside(first.AddDays(c)));
@@ -233,34 +234,24 @@ internal sealed class CalendarView : Grid
     {
         CalendarItem item = entry.Item;
         Brush color = Ink(item.Color);
+        bool wraps = entry.Lines > 1;
         var line = new DockPanel { LastChildFill = true };
-        Brush ink = _text;
-        if (item.IsBar)
+        if (!item.IsBar)
         {
-            ink = InkOn(item.Color);
-        }
-        else
-        {
+            // Beside the first line.
             var dot = new Border
             {
                 Width = font * 0.5, Height = font * 0.5, CornerRadius = new CornerRadius(font * 0.25), Background = color,
-                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, font * 0.35, 0),
+                VerticalAlignment = wraps ? VerticalAlignment.Top : VerticalAlignment.Center,
+                Margin = new Thickness(2, wraps ? font * (WrappedLine - 0.5) / 2 : 0, font * 0.35, 0),
             };
             DockPanel.SetDock(dot, Dock.Left);
             line.Children.Add(dot);
         }
 
-        if (!item.AllDay && !entry.FromEarlier)
-        {
-            TextBlock time = Text(ShortTime(item.Start), font * 0.9, item.IsBar ? ink : _heading);
-            time.VerticalAlignment = VerticalAlignment.Center;
-            time.Margin = new Thickness(0, 0, font * 0.35, 0);
-            DockPanel.SetDock(time, Dock.Left);
-            line.Children.Add(time);
-        }
-        TextBlock title = Text(item.Title.ReplaceLineEndings(" "), font, ink);
-        title.VerticalAlignment = VerticalAlignment.Center;
-        line.Children.Add(title);
+        TextBlock text = EntryText(entry, font, wraps);
+        text.VerticalAlignment = wraps && !item.IsBar ? VerticalAlignment.Top : VerticalAlignment.Center;
+        line.Children.Add(text);
 
         double left = entry.FromEarlier ? 0 : 4, right = entry.GoesOn ? 0 : 4;
         return new Border
@@ -271,6 +262,38 @@ internal sealed class CalendarView : Grid
             CornerRadius = new CornerRadius(left, right, right, left),
             Padding = new Thickness(item.IsBar ? 6 : 2, 0, 4, 0),
         };
+    }
+
+    /// <summary>Line height of a title over two lines, in font sizes.</summary>
+    private const double WrappedLine = 1.3;
+
+    /// <summary>The time, if it has one, and the title. A title that wraps breaks at any character, to fill both lines.</summary>
+    private TextBlock EntryText(WeekEntry entry, double font, bool wraps)
+    {
+        CalendarItem item = entry.Item;
+        Brush ink = item.IsBar ? InkOn(item.Color) : _text;
+        TextBlock text = Text("", font, ink, wrap: wraps);
+        if (!item.AllDay && !entry.FromEarlier)
+            text.Inlines.Add(new Run(ShortTime(item.Start) + " ") { FontSize = font * 0.9, Foreground = item.IsBar ? ink : _heading });
+        string title = item.Title.ReplaceLineEndings(" ");
+        text.Inlines.Add(new Run(wraps ? CalendarPages.BreakAnywhere(title) : title));
+        if (wraps)
+        {
+            text.LineHeight = font * WrappedLine;
+            text.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+            text.MaxHeight = font * WrappedLine * entry.Lines + 0.5;
+        }
+        return text;
+    }
+
+    private bool FitsOneLine(WeekEntry entry, double font, double dayWidth)
+    {
+        TextBlock text = EntryText(entry, font, false);
+        text.FontFamily = (FontFamily)GetValue(TextBlock.FontFamilyProperty);
+        text.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        // What Entry and its margins leave for the text.
+        double around = (entry.FromEarlier ? 0 : 5) + (entry.GoesOn ? 0 : 5) + (entry.Item.IsBar ? 10 : 8 + font * 0.85);
+        return text.DesiredSize.Width <= dayWidth * entry.Span - around;
     }
 
     // ---------- Agenda ----------

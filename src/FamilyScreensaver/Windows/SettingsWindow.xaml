@@ -342,13 +342,17 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="12" Grid.IsSharedSizeScope="True">
                         <TextBlock Style="{StaticResource Note}" Margin="0,0,0,8"
-                                   Text="Show your family's calendars between the photos. In Google, Outlook or iCloud, look in the calendar's sharing settings for its iCal (.ics) link and paste it here. An .ics file works too." />
+                                   Text="Show your family's calendars between the photos. In Google, Outlook or iCloud, look in the calendar's sharing settings for its iCal (.ics) link and paste it here. An .ics file works too. Calendars higher in this list go first on a day; events with a time stay in time order." />
                         <DockPanel>
                             <StackPanel DockPanel.Dock="Right" Margin="8,0,0,0">
                                 <Button Content="Add calendar" Click="OnAddCalendarClick" />
                                 <Button x:Name="RemoveCalendarButton" Content="Remove" Margin="0,6,0,0" Click="OnRemoveCalendarClick" IsEnabled="False" />
+                                <UniformGrid Columns="2" Margin="0,6,0,0">
+                                    <Button x:Name="CalendarUpButton" Content="▲ Up" Margin="0,0,3,0" Click="OnCalendarUpClick" IsEnabled="False" ToolTip="Show this calendar's events higher up" />
+                                    <Button x:Name="CalendarDownButton" Content="▼ Down" Margin="3,0,0,0" Click="OnCalendarDownClick" IsEnabled="False" ToolTip="Show this calendar's events lower down" />
+                                </UniformGrid>
                             </StackPanel>
-                            <ListBox x:Name="CalendarList" Height="92" ItemsSource="{Binding Calendars}" SelectionChanged="OnCalendarSelectionChanged"
+                            <ListBox x:Name="CalendarList" Height="100" ItemsSource="{Binding Calendars}" SelectionChanged="OnCalendarSelectionChanged"
                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate DataType="{x:Type vm:CalendarEntry}">

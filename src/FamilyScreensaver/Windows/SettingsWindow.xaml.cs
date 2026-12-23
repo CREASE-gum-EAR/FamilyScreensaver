@@ -255,6 +255,29 @@ public partial class SettingsWindow : Window
     {
         CalendarEditor.IsEnabled = RemoveCalendarButton.IsEnabled = SelectedCalendar is not null;
         CalendarStatusText.Text = "";
+        UpdateCalendarMoveButtons();
+    }
+
+    private void UpdateCalendarMoveButtons()
+    {
+        int at = CalendarList.SelectedIndex;
+        CalendarUpButton.IsEnabled = at > 0;
+        CalendarDownButton.IsEnabled = at >= 0 && at < _model.Calendars.Count - 1;
+    }
+
+    private void OnCalendarUpClick(object sender, RoutedEventArgs e) => MoveCalendar(-1);
+
+    private void OnCalendarDownClick(object sender, RoutedEventArgs e) => MoveCalendar(1);
+
+    private void MoveCalendar(int by)
+    {
+        int from = CalendarList.SelectedIndex, to = from + by;
+        if (from < 0 || to < 0 || to >= _model.Calendars.Count)
+            return;
+        _model.Calendars.Move(from, to);
+        CalendarList.SelectedIndex = to;
+        CalendarList.ScrollIntoView(CalendarList.SelectedItem);
+        UpdateCalendarMoveButtons();
     }
 
     private void OnAddCalendarClick(object sender, RoutedEventArgs e)
@@ -264,6 +287,7 @@ public partial class SettingsWindow : Window
         _model.Calendars.Add(entry);
         CalendarList.SelectedItem = entry;
         CalendarList.ScrollIntoView(entry);
+        UpdateCalendarMoveButtons();
         CalendarNameBox.Focus();
         CalendarNameBox.SelectAll();
     }
@@ -272,6 +296,7 @@ public partial class SettingsWindow : Window
     {
         if (SelectedCalendar is { } entry)
             _model.Calendars.Remove(entry);
+        UpdateCalendarMoveButtons();
     }
 
     /// <summary>Fetches the selected calendar now, to check its link.</summary>
