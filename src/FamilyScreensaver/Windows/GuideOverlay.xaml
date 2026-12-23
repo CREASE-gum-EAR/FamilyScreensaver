@@ -66,7 +66,8 @@
                     <TextBlock Style="{StaticResource Li}" Text="• Smart picking: no repeats among the last few hundred, related photos spread out, favorites shown more often, and photos from this date in earlier years (&quot;On this day&quot;) boosted." />
                     <TextBlock Style="{StaticResource Li}" Text="• Subsets: only &quot;On this day&quot;, only near home or a saved place (or everywhere but), or just the one outing a photo came from." />
                     <TextBlock Style="{StaticResource Li}" Text="• Favorite (S) and Hide (H) as you watch. Your photo files are never changed, moved or deleted: marks are kept in the screensaver's own settings." />
-                    <TextBlock Style="{StaticResource Li}" Text="• Fully offline: no internet connection, accounts or tracking." />
+                    <TextBlock Style="{StaticResource Li}" Text="• A family calendar and agenda that come up between the photos, from your Google, Outlook or iCloud calendars." />
+                    <TextBlock Style="{StaticResource Li}" Text="• Works offline, with no accounts or tracking. It only goes online if you add a calendar link, and only to fetch that calendar." />
 
                     <!-- ================= Using it ================= -->
                     <TextBlock Style="{StaticResource H2}" Text="Using it" />
@@ -90,6 +91,11 @@
                     <TextBlock Style="{StaticResource H3}" Text="Moving through time" />
                     <TextBlock Style="{StaticResource P}" Text="In the collage wall, [ and ] (or , and . or the mouse wheel) rewind and fast-forward the scroll to bring back a photo that just went by. In Time &amp; Place Moments they go back to earlier moments, or on to the next one." />
 
+                    <TextBlock Style="{StaticResource H3}" Text="Family calendar" />
+                    <TextBlock Style="{StaticResource P}" Text="Once you've added a calendar in Settings › Calendar, it comes up on every screen every so often, then the photos carry on. K brings it up at any time, and K again goes back to the photos. While it's up:" />
+                    <TextBlock Style="{StaticResource Li}" Text="• ↑ ↓, [ ] or the wheel scroll the calendar or the agenda, whichever is underlined. ← → (or pointing at it) choose which." />
+                    <TextBlock Style="{StaticResource Li}" Text="• Click an event, or press Enter, to see its time, place and notes in large text. The arrows then step to earlier and later events. Esc closes it." />
+
                     <!-- ================= Keys ================= -->
                     <TextBlock Style="{StaticResource H2}" Text="All keys" />
                     <Grid>
@@ -101,7 +107,7 @@
                             <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
                             <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
                             <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
-                            <RowDefinition /><RowDefinition /><RowDefinition />
+                            <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
                         </Grid.RowDefinitions>
                         <TextBlock Grid.Row="0" Style="{StaticResource Key}" Text="Space" />
                         <TextBlock Grid.Row="0" Grid.Column="1" Style="{StaticResource KeyDesc}" Text="Pause / resume" />
@@ -137,6 +143,8 @@
                         <TextBlock Grid.Row="15" Grid.Column="1" Style="{StaticResource KeyDesc}" Text="Close the screensaver and open Settings" />
                         <TextBlock Grid.Row="16" Style="{StaticResource Key}" Text="Esc Esc" />
                         <TextBlock Grid.Row="16" Grid.Column="1" Style="{StaticResource KeyDesc}" Text="Exit (in full screen, the first Esc just closes full screen)" />
+                        <TextBlock Grid.Row="17" Style="{StaticResource Key}" Text="K" />
+                        <TextBlock Grid.Row="17" Grid.Column="1" Style="{StaticResource KeyDesc}" Text="Family calendar / back to the photos" />
                     </Grid>
 
                     <!-- ================= Settings ================= -->
@@ -146,6 +154,7 @@
                     <TextBlock Style="{StaticResource Li}" Text="• Display — style, how often to rotate styles, scroll speed, rows of photos, mosaic speed, how many videos may play at once, captions (font and size), and the pause timeout." />
                     <TextBlock Style="{StaticResource Li}" Text="• Picking — how much more often favorites and &quot;On this day&quot; photos come up, and how many days around today count." />
                     <TextBlock Style="{StaticResource Li}" Text="• Places — set home and any other places by town name or map coordinates (Suggest… lists where you've taken the most photos), with a radius in miles. Start with: everything, near or away from home, or around (or everywhere but) any saved place." />
+                    <TextBlock Style="{StaticResource Li}" Text="• Calendar — paste each calendar's iCal link (from its sharing settings in Google, Outlook or iCloud) and click Test. Then choose the calendar, the agenda or both, how often and how long they show, text sizes and colors. Keep private links to yourself: anyone who has one can read that calendar." />
                     <TextBlock Style="{StaticResource Li}" Text="• Hidden items — thumbnails of everything you've hidden, to unhide." />
                     <TextBlock Style="{StaticResource Li}" Text="• About / Log — the version, and the log of files that couldn't be read and any problems, with a button to clear it." />
 

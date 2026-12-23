@@ -8,7 +8,7 @@ A Windows screensaver (`.scr`) that displays family photos and videos from local
 - Videos are played as if they are an image and at random point in the video
 - Multiple display styles sharing one content pipeline: **scrolling collage wall**, **shifting mosaic grid**, **photo stacks**, etc.
 - Videos play muted inline; an interactive mode allows unmute, extend, full-screen, pause, hide and favorite without exiting.
-- Fully offline. No network calls, no telemetry.
+- Offline, no telemetry. The only network calls are to the family calendar links the user added (`Core/Calendars/CalendarDownload`); with none, there are none. Those links are secret: never log them or show them outside Settings.
 - Multiple options for sorting algorithms
 - Interactive mode allows ability to rewind, pause, fast forward scrolling and select an image to make full screen, etc.
 - The only way for the user to exit is to press escape twice (it also closes itself when the monitors turn off)
@@ -18,6 +18,7 @@ A Windows screensaver (`.scr`) that displays family photos and videos from local
 - .NET 8, WPF, C# (nullable enabled, `LangVersion` latest).
 - Video: WPF `MediaElement` (Windows Media Foundation). If codec/perf issues appear (HEVC, many concurrent videos), evaluate LibVLCSharp.WPF as a fallback — ask before switching.
 - EXIF/metadata: `MetadataExtractor` NuGet package.
+- Calendars: `Ical.Net` NuGet package (brings `NodaTime`).
 - Offline reverse geocoding: bundled GeoNames `cities15000` dataset (or similar) with a simple nearest-neighbor lookup (KD-tree or grid bucket). No web APIs.
 - Settings and index cache: JSON via `System.Text.Json`.
 - Tests: xUnit for non-UI logic.
@@ -77,10 +78,11 @@ Windows calls the `.scr` with these args (case-insensitive; may appear as `/c:12
 | C | Exit to Settings: starts this program with `/c` (UseShellExecute=false), then closes the screensaver |
 | [ ] (or , .) / mouse wheel | Rewind / fast-forward (Wall style); with a video full screen, [ ] jump back / ahead 10 s |
 | Enter / double-click | Same as F |
+| K | Family calendar on every screen, or back to the photos (also works on the first press in normal mode). While it shows: ↑ ↓ [ ] wheel scroll the selected pane, ← → or the mouse select calendar or agenda, click / Enter / F opens an event's box, where arrows and brackets step through events in time and Esc closes it (not counted towards exiting). Photo keys do nothing |
 | Q | Override windows screen of timer and keep screensaver active for a selectable amount of time (default 2 hours) |
 | Esc | Exit screensaver (Esc twice). While an item is full screen, Esc just closes full screen (like F) and doesn't count towards the two presses |
 
-- Auto-return to normal mode after N seconds of no input (setting, default 5 s, range 3–30 s). Not while something is full screen, a video has sound, or the guide is open; Windows' monitor-off time still applies then.
+- Auto-return to normal mode after N seconds of no input (setting, default 5 s, range 3–30 s). Not while something is full screen, a video has sound, or the guide or a calendar event is open; Windows' monitor-off time still applies then.
 - In interactive mode, mouse movement does not exit.
 
 ## Content pipeline
@@ -109,6 +111,12 @@ All implement `ILayoutEngine` (Initialize(canvas, size, picker, loader), Start, 
 - Open to other layouts and display styles.
 - Setting `DisplayStyle` = Wall | Mosaic | Polaroid (= Photo stacks; the old name is kept so existing settings files still load) | Moments (= Time & Place Moments) | Rotate (rotate between all four every N minutes, 1–240; 0 = never, the default).
 
+## Family calendar
+
+- Comes up on every monitor every `EveryMinutes` for `ShowSeconds`, pausing the layouts and videos underneath (`CalendarSchedule`; both clocks stop while someone uses the controls). Never automatically without a calendar that has loaded. It doesn't stop the Rotate timer, because stopping restarts its countdown.
+- Each calendar is an iCal link (`webcal://` = `https://`) or an `.ics` path. Refreshed every 30 min (2 min after a failure); the last good copy is kept in `%AppData%\FamilyScreensaver\calendars`, named by a hash of the link, and deleted with the calendar. Events cover 12 months back to 24 ahead.
+- On an upright screen the agenda goes above (Left) or below (Right) the calendar.
+
 ## Captions
 
 - Show the full date taken (e.g. "June 14, 2014"; Arial unless another font is chosen) and place (e.g. "Asheville, NC") when available. Toggle via setting; font size scales with tile size; hide on tiles too small to read.
@@ -135,7 +143,13 @@ All implement `ILayoutEngine` (Initialize(canvas, size, picker, loader), Start, 
 | `Rows` (2–6; wall and mosaic rows on any screen, photo stacks size to match) | 3 |
 | `MaxConcurrentVideos` (-1 = no limit, 0 = stills only, 1–8) | -1 (no limit) |
 | `ShowCaptions` | true |
-| `CaptionFont` ("" = Arial) | "" |
+| `CaptionFont` ("" = Arial; the font for the whole screensaver) | "" |
+| `Calendar.Sources` (name, link, color) | empty |
+| `Calendar.EveryMinutes` (0–120, 0 = only with K), `ShowSeconds` (5–300) | 10, 30 |
+| `Calendar.ShowCalendar`, `ShowAgenda`, `AgendaSide` | true, true, Right |
+| `Calendar.Range` (Weeks = this week + `FutureWeeks` 0–7, or Month), `WeekStart` (Sunday / Monday) | Weeks, 3, Sunday |
+| `Calendar.CalendarFontPercent`, `AgendaFontPercent`, `DetailFontPercent` (50–200) | 100 |
+| `Calendar.*Color` (background, text, headings, lines, today, outline around today) | dark theme |
 | `CaptionSizePercent` (50–200) | 100 |
 | `OnThisDayBoost` | 4 |
 | `OnThisDayWindowDays` | 3 |

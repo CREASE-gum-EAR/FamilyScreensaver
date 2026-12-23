@@ -24,13 +24,20 @@ The app project depends on Core; Core never depends on the app. Logic that doesn
 
 Input takes a separate path: `InputController` passes keys and mouse movement to `InputStateMachine` (in Core), and `InteractiveController` carries out the resulting command.
 
+## The family calendar
+
+1. `CalendarFeeds` (in Core) fetches each calendar every 30 minutes and keeps its last good copy on disk. `CalendarDownload` is the only code in the program that goes online. Links are secret, so they never go in the log or in messages.
+2. `CalendarReader` turns the text into events, using the Ical.Net library for repeating events and time zones.
+3. `CalendarPages` works out the weeks, which line each event goes on and what doesn't fit. `CalendarSchedule` decides when the calendar shows.
+4. `CalendarController` and `CalendarView` (in the app) handle the keys and draw it over the photos, which pause underneath.
+
 ## Installing
 
 There is one program. Windows runs it as `C:\Windows\System32\FamilyScreensaver.scr`; under the name `FamilyScreensaverSetup.exe` it installs itself there. `SetupMode` asks the questions as the user, then starts itself again as administrator for the file changes only. A second copy, `C:\Program Files\FamilyScreensaver\Uninstall.exe`, backs the entry in Windows' Installed apps list.
 
 ## Where user data lives
 
-Settings, the photo index, favorites and hidden items, and the log are in `%AppData%\FamilyScreensaver`. They are never stored in this repository or beside the program.
+Settings (including calendar links), saved copies of calendars, the photo index, favorites and hidden items, and the log are in `%AppData%\FamilyScreensaver`. They are never stored in this repository or beside the program.
 
 ## Developer tools
 

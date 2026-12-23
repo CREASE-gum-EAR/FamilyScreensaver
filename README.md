@@ -1,6 +1,6 @@
 # Family Photo Screensaver
 
-A Windows screensaver that turns your own photos and videos into an animated collage. It runs fully offline: no accounts, no network services, no tracking. Your photo files are never changed, moved or deleted.
+A Windows screensaver that turns your own photos and videos into an animated collage. It runs offline, with no accounts and no tracking. The one exception is optional: if you add family calendars by their links, it goes online to fetch those calendars and nothing else. Your photo files are never changed, moved or deleted.
 
 ## Features
 
@@ -9,6 +9,7 @@ A Windows screensaver that turns your own photos and videos into an animated col
 - **Interactive:** pause, browse, favorite or hide photos without leaving the screensaver.
 - **Captions** with the date and the nearest town, worked out offline from each photo's GPS.
 - **Subsets:** "On this day", near home, around a saved place, or everything except a place.
+- **Family calendar and agenda** that come up between the photos, from your Google, Outlook or iCloud calendar links or .ics files.
 - **Multiple monitors**, and libraries of 100,000+ files, including on network drives.
 
 ## Install
@@ -28,6 +29,13 @@ The file isn't code-signed, so Windows may warn you before running it.
 ## Use
 
 Moving the mouse or pressing a key pauses the collage and shows the controls. Press **?** for the full guide. Press **Esc twice** to exit. The screensaver also closes by itself when the monitors turn off.
+
+### Add your family calendar
+
+1. Find the calendar's iCal link. In Google Calendar it's in the calendar's settings, as *Secret address in iCal format*. In Outlook.com, publish the calendar and copy its ICS link. In iCloud, share it as a public calendar and copy the link.
+2. In the screensaver's Settings › Calendar, click **Add calendar**, paste the link and click **Test**.
+
+Treat the link like a password: anyone who has it can read the calendar. It's saved only on your PC, along with a copy of the calendar for when the internet is down. New events can take a few hours to appear, because calendar services update these links slowly.
 
 ## Build from source
 
