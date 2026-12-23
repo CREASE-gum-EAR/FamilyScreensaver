@@ -28,6 +28,10 @@ internal sealed class MediaLibrary : IDisposable
 {
     private readonly MediaIndexer _indexer;
     private readonly UserMarksStore _marksStore;
+    private static readonly TimeSpan SourceCheckTimeout = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan SourceRetryInterval = TimeSpan.FromSeconds(5);
+
+    private volatile IReadOnlyList<SourceFolder>? _sources;
     private volatile int _scanUnreadable;
     private readonly CancellationTokenSource _cancellation = new();
     private volatile LibraryState _state = LibraryState.Loading;
@@ -67,7 +71,18 @@ internal sealed class MediaLibrary : IDisposable
 
     public LibraryState State => _state;
 
-    public IReadOnlyList<string> MissingFolders => _indexer.MissingFolders;
+    /// <summary>Folders that can't be reached now, or couldn't be during the last scan.</summary>
+    public IReadOnlyList<string> MissingFolders =>
+        NotFound(_sources ?? Array.Empty<SourceFolder>()).Union(_indexer.MissingFolders, StringComparer.OrdinalIgnoreCase).ToArray();
+
+    /// <summary>
+    /// The folders from Settings and whether each was found; null until they've been checked. Folders that
+    /// weren't found are checked again every few seconds.
+    /// </summary>
+    public IReadOnlyList<SourceFolder>? Sources => _sources;
+
+    /// <summary>Raised (on a background thread) when <see cref="Sources"/> changes.</summary>
+    public event EventHandler? SourcesChanged;
 
     /// <summary>Files the scan this session couldn't read.</summary>
     public int ScanUnreadableCount => _scanUnreadable;
@@ -91,8 +106,8 @@ internal sealed class MediaLibrary : IDisposable
     public event EventHandler? StateChanged;
 
     /// <summary>
-    /// Loads the cached index, then (unless <paramref name="rescan"/> is false, as for the little
-    /// preview) rescans the folders in the background.
+    /// Loads the cached index and checks that the folders can be reached, then (unless
+    /// <paramref name="rescan"/> is false, as for the little preview) rescans them in the background.
     /// </summary>
     public void Start(bool rescan = true)
     {
@@ -100,18 +115,20 @@ internal sealed class MediaLibrary : IDisposable
         {
             try
             {
+                Task<IReadOnlyList<SourceFolder>>? check = rescan ? SourceFolders.CheckAsync(_indexer.Folders, SourceCheckTimeout) : null;
                 _indexer.LoadCache();
                 if (!rescan)
                 {
                     SetState(Picker.EligibleCount > 0 ? LibraryState.Ready : LibraryState.Empty);
                     return;
                 }
+                SetSources(await check!);
                 SetState(Picker.EligibleCount > 0 ? LibraryState.Ready : LibraryState.Scanning);
 
-                ScanResult result = await _indexer.ScanAsync(cancellationToken: _cancellation.Token);
-                _scanUnreadable = result.Unreadable;
-                if (!result.Cancelled)
-                    SetState(Picker.EligibleCount > 0 ? LibraryState.Ready : LibraryState.Empty);
+                Task scan = ScanAsync();
+                if (NotFound(_sources!).Count > 0)
+                    await WatchMissingAsync(scan);
+                await scan;
 
                 // Loading and rescanning a large index leaves a lot of short-lived garbage behind. The
                 // screensaver may run for hours, so hand that memory back once now rather than holding it.
@@ -121,10 +138,68 @@ internal sealed class MediaLibrary : IDisposable
             catch (Exception ex)
             {
                 Log.Error("Loading the photo library failed.", ex);
+                // Whatever is cached can still be shown; don't keep the screen waiting for the check.
+                if (_sources is null)
+                    SetSources(Array.Empty<SourceFolder>());
                 SetState(Picker.EligibleCount > 0 ? LibraryState.Ready : LibraryState.Empty);
             }
         });
     }
+
+    private async Task ScanAsync()
+    {
+        ScanResult result = await _indexer.ScanAsync(cancellationToken: _cancellation.Token);
+        _scanUnreadable = result.Unreadable;
+        if (!result.Cancelled)
+            SetState(Picker.EligibleCount > 0 ? LibraryState.Ready : LibraryState.Empty);
+    }
+
+    /// <summary>
+    /// Keeps checking the folders that weren't found. When one is back, its photos can be picked again at
+    /// once (from the cached index) and it's scanned for changes.
+    /// </summary>
+    private async Task WatchMissingAsync(Task scan)
+    {
+        while (NotFound(_sources!) is { Count: > 0 } missing)
+        {
+            try
+            {
+                await Task.Delay(SourceRetryInterval, _cancellation.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+
+            IReadOnlyList<SourceFolder> now = await SourceFolders.CheckAsync(missing, SourceCheckTimeout);
+            string[] back = now.Where(s => s.Found).Select(s => s.Path).ToArray();
+            if (back.Length == 0)
+                continue;
+
+            foreach (string folder in back)
+                Log.Info($"Folder available again: {folder}");
+            SetSources(_sources!.Select(s => back.Contains(s.Path) ? s with { Found = true } : s).ToArray());
+            SetState(Picker.EligibleCount > 0 ? LibraryState.Ready : LibraryState.Scanning);
+            scan = ScanAfterAsync(scan);
+        }
+        await scan;
+    }
+
+    private async Task ScanAfterAsync(Task previous)
+    {
+        await previous;
+        await ScanAsync();
+    }
+
+    private void SetSources(IReadOnlyList<SourceFolder> sources)
+    {
+        Picker.SetOfflineFolders(NotFound(sources));
+        _sources = sources;
+        SourcesChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private static IReadOnlyList<string> NotFound(IReadOnlyList<SourceFolder> sources) =>
+        sources.Where(s => !s.Found).Select(s => s.Path).ToArray();
 
     private void SetState(LibraryState state)
     {

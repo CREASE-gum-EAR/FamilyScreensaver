@@ -4,6 +4,11 @@ What changed in each version, newest first. Work that hasn't been released yet g
 
 ## Unreleased
 
+### Added
+
+- If a photo folder can't be found when the screensaver starts, it lists your folders and marks the missing ones before the photos begin. If none can be found, the list stays up instead of a blank screen. (#3)
+- Photos from a missing folder start appearing by themselves once it's back. (#3)
+
 ### Changed
 
 - A photo or video shown full screen stays up until you close it, instead of timing out. (#2)

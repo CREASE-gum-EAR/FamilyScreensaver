@@ -53,6 +53,8 @@ public sealed class MediaPicker
 
     private readonly HashSet<string> _unavailable = new(StringComparer.OrdinalIgnoreCase);
 
+    private IReadOnlyList<string> _offlineFolders = Array.Empty<string>();
+
     private bool _dirty = true;
     private bool _onThisDayOnly;
     private bool _photosOnly;
@@ -135,6 +137,23 @@ public sealed class MediaPicker
         }
     }
 
+    /// <summary>
+    /// Leaves out everything in these folders (an unplugged drive, an offline server) until a later call
+    /// without them. Items from a folder that's back get a fresh chance even if they couldn't be opened before.
+    /// </summary>
+    public void SetOfflineFolders(IReadOnlyList<string> folders)
+    {
+        lock (_gate)
+        {
+            string[] back = _offlineFolders.Except(folders, StringComparer.OrdinalIgnoreCase).ToArray();
+            if (back.Length == 0 && folders.Count == _offlineFolders.Count)
+                return;
+            _unavailable.RemoveWhere(path => back.Any(folder => MediaIndexer.IsUnder(path, folder)));
+            _offlineFolders = folders.ToArray();
+            _dirty = true;
+        }
+    }
+
     /// <summary>Items that can currently be picked (not hidden; "on this day" when that mode is on).</summary>
     public int EligibleCount
     {
@@ -160,6 +179,16 @@ public sealed class MediaPicker
             _items = sorted;
             _dirty = true;
         }
+    }
+
+    private bool IsOffline(string path)
+    {
+        foreach (string folder in _offlineFolders)
+        {
+            if (MediaIndexer.IsUnder(path, folder))
+                return true;
+        }
+        return false;
     }
 
     /// <summary>
@@ -360,6 +389,7 @@ public sealed class MediaPicker
             double weight = 0;
             bool excluded = _marks.IsHidden(item.Path) ||
                             _unavailable.Contains(item.Path) ||
+                            IsOffline(item.Path) ||
                             (_photosOnly && item.Kind != MediaKind.Photo) ||
                             (_location is not null && !_location.Matches(item));
             if (!excluded)

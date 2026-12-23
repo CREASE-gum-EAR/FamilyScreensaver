@@ -242,6 +242,24 @@ public class MediaPickerTests
     }
 
     [Fact]
+    public void OfflineFolders_AreLeftOut_UntilTheyAreBack()
+    {
+        var onDrive = new MediaItem { Path = @"E:\Pictures\1.jpg", Taken = Today.AddYears(-1) };
+        var picker = Create(new[] { Item(1), onDrive }, options: new PickerOptions { RecentCapacity = 0 });
+        picker.MarkUnavailable(onDrive); // failed as the drive went away
+
+        picker.SetOfflineFolders(new[] { @"E:\Pictures" });
+        Assert.Equal(1, picker.EligibleCount);
+        Assert.Equal(Item(1).Path, PickAndRelease(picker).Path);
+
+        picker.SetOfflineFolders(new[] { @"C:\Photos", @"E:\Pictures" });
+        Assert.Null(picker.PickNext());
+
+        picker.SetOfflineFolders(Array.Empty<string>());
+        Assert.Equal(2, picker.EligibleCount);
+    }
+
+    [Fact]
     public void ClipStart_IsZeroForShortOrUnknownVideos()
     {
         var picker = Create(Library(1));

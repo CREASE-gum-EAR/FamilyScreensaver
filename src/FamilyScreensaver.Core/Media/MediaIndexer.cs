@@ -82,6 +82,9 @@ public sealed class MediaIndexer
     /// <summary>Current snapshot. Replaced (never mutated) when the index changes; safe from any thread.</summary>
     public IReadOnlyList<MediaItem> Items => Volatile.Read(ref _items);
 
+    /// <summary>The folders being indexed, cleaned up (no blanks or duplicates).</summary>
+    public IReadOnlyList<string> Folders => _folders;
+
     /// <summary>Folders that couldn't be reached during the last scan.</summary>
     public IReadOnlyList<string> MissingFolders { get; private set; } = Array.Empty<string>();
 
