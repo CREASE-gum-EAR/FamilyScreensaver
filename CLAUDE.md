@@ -148,7 +148,7 @@ All implement `ILayoutEngine` (Initialize(canvas, size, picker, loader), Start, 
 | `Calendar.EveryMinutes` (0–120, 0 = only with K), `ShowSeconds` (5–300) | 10, 30 |
 | `Calendar.ShowCalendar`, `ShowAgenda`, `AgendaSide` | true, true, Right |
 | `Calendar.Range` (Weeks = this week + `FutureWeeks` 0–7, or Month), `WeekStart` (Sunday / Monday) | Weeks, 3, Sunday |
-| `Calendar.AgendaWidthPercent` (15–50, of the screen's width; not on upright screens) | 26 |
+| `Calendar.AgendaWidthPercent` (15–50, of the screen's width; not on upright screens) | 15 |
 | `Calendar.CalendarFontPercent`, `AgendaFontPercent`, `DetailFontPercent` (50–200) | 100 |
 | `Calendar.*Color` (background, text, headings, lines, today, outline around today) | dark theme |
 | `CaptionSizePercent` (50–200) | 100 |

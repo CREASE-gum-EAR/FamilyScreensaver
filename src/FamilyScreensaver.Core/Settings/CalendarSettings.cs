@@ -55,7 +55,7 @@ public sealed partial class CalendarSettings
     public AgendaSide AgendaSide { get; set; } = AgendaSide.Right;
 
     /// <summary>Of the screen's width, when it's beside the calendar.</summary>
-    public int AgendaWidthPercent { get; set; } = 26;
+    public int AgendaWidthPercent { get; set; } = 15;
 
     /// <summary>Sunday or Monday.</summary>
     public DayOfWeek WeekStart { get; set; } = DayOfWeek.Sunday;
