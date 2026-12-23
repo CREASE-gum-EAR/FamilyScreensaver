@@ -110,6 +110,25 @@
                    VerticalAlignment="Center"
                    IsHitTestVisible="False" />
 
+        <!-- The photo folders, when some can't be reached. -->
+        <Border x:Name="SourcesPanel"
+                Visibility="Collapsed"
+                Background="#E0101012"
+                BorderBrush="#40FFFFFF"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="36,28"
+                MaxWidth="1000"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                IsHitTestVisible="False">
+            <StackPanel>
+                <TextBlock x:Name="SourcesTitle" Foreground="White" FontSize="28" FontWeight="SemiBold" Margin="0,0,0,14" />
+                <StackPanel x:Name="SourcesList" />
+                <TextBlock x:Name="SourcesFooter" Foreground="#B0FFFFFF" FontSize="18" TextWrapping="Wrap" Margin="0,16,0,0" />
+            </StackPanel>
+        </Border>
+
         <TextBlock x:Name="ControlsHint"
                    Text="Space for controls"
                    Foreground="#80FFFFFF"

@@ -151,7 +151,7 @@ The settings window also includes: a folder picker, a "Rescan now" button, and a
 ## Robustness
 
 - Corrupt/unreadable files: log and skip, never crash. Make the log viewable in settings when an option to reset the log. Show a running count in the interactive mode screen.
-- Missing/unplugged folders (e.g. network or USB drive): use the cached index for items that still exist; show a friendly message if nothing is available. Show a message of any missing or unplugged folder when in the interactive mode screen.
+- Missing/unplugged folders (e.g. network or USB drive): use the cached index for items that still exist; show a friendly message if nothing is available. Every folder is checked at startup (5 s limit each, all at once); if any is missing, all of them are listed with "(not found)" for `InteractiveTimeoutSeconds` before the photos start, and for as long as nothing can be shown. Missing folders are left out of the picker and checked again every 5 s; one that's back is shown at once and rescanned. Show a message of any missing or unplugged folder when in the interactive mode screen.
 - Wrap startup in a global exception handler that logs to `%AppData%\FamilyScreensaver\log.txt` and exits cleanly, because a crashing screensaver is confusing to the user.
 - Never modify, move, or delete the user's media files. Hide/favorite are stored only in `marks.json`.
 

@@ -5,6 +5,7 @@ using FamilyScreensaver.Core.Diagnostics;
 using FamilyScreensaver.Core.Geo;
 using FamilyScreensaver.Core.Input;
 using FamilyScreensaver.Core.Layouts;
+using FamilyScreensaver.Core.Media;
 using FamilyScreensaver.Core.Settings;
 using FamilyScreensaver.Input;
 using FamilyScreensaver.Interactive;
@@ -88,7 +89,7 @@ internal sealed class ScreensaverMode : IDisposable
         {
             var window = new SaverWindow(monitors[i]);
             DisplayStyle style = StyleRotation.StyleFor(Settings.DisplayStyle, Settings.MultiMonitorMode, i, step: 0);
-            window.AttachLayouts(services, style);
+            window.AttachLayouts(services);
             _windows.Add(window);
             _styles.Add(style);
             _input.Attach(window);
@@ -102,6 +103,7 @@ internal sealed class ScreensaverMode : IDisposable
 
         // Primary monitor's window takes keyboard focus.
         _windows[0].Activate();
+        _library.SourcesChanged += (_, _) => app.Dispatcher.BeginInvoke(UpdateStatus);
         _library.Start();
 
         // RotateMinutes 0 means never: Rotate then just shows the first style.
@@ -180,7 +182,8 @@ internal sealed class ScreensaverMode : IDisposable
     private void SetStyle(int index, DisplayStyle style)
     {
         _styles[index] = style;
-        _windows[index].Host?.ShowStyle(style);
+        if (_showing)
+            _windows[index].Host?.ShowStyle(style);
     }
 
     /// <summary>
@@ -285,13 +288,54 @@ internal sealed class ScreensaverMode : IDisposable
         }
     }
 
+    /// <summary>The slideshow has started (it waits for the check that the photo folders are there).</summary>
+    private bool _showing;
+    private DateTime? _noticeUntil;
+    private bool _disposed;
+
+    /// <summary>
+    /// Starts the slideshow once the photo folders have been checked. If any weren't found, the list of
+    /// folders shows first, for as long as the controls stay up without input. Returns false while waiting.
+    /// </summary>
+    private bool StartShowing()
+    {
+        if (_showing)
+            return true;
+        if (_library.Sources is not { } sources)
+            return false;
+        if (sources.Any(s => !s.Found))
+        {
+            _noticeUntil ??= DateTime.UtcNow.AddSeconds(Settings.InteractiveTimeoutSeconds);
+            if (DateTime.UtcNow < _noticeUntil || _input.Mode == SaverMode.Interactive)
+                return false;
+        }
+
+        _showing = true;
+        for (int i = 0; i < _windows.Count; i++)
+            _windows[i].ShowFirst(_styles[i]);
+        return true;
+    }
+
     private void UpdateStatus()
     {
+        if (_disposed)
+            return;
+        bool showing = StartShowing();
+        IReadOnlyList<SourceFolder>? sources = _library.Sources is { } all && all.Any(s => !s.Found) ? all : null;
+        bool noneFound = sources is not null && sources.All(s => !s.Found);
+        // Nothing can be shown until a folder is back: keep the list up rather than a blank screen.
+        bool waiting = sources is not null && (noneFound || _library.State == LibraryState.Empty);
+
         if (_library.State == LibraryState.Ready)
             _interactive.DropEmptyLocationFilter();
         foreach (SaverWindow window in _windows)
         {
-            string? status = window.Host?.HasContent == true ? null : _library.State switch
+            bool listSources = sources is not null && window.Host?.HasContent != true && (!showing || waiting);
+            window.SetSources(listSources ? sources : null, waiting
+                ? "Still looking. Photos will start by themselves when a folder is back."
+                : "Starting with the photos that are available…");
+
+            string? status = listSources || window.Host?.HasContent == true ? null : _library.State switch
             {
                 LibraryState.Loading or LibraryState.Scanning => "Finding your photos…",
                 LibraryState.Empty => "There are no photos to show.\nOpen Screen Saver Settings to choose your photo folders.",
@@ -307,6 +351,7 @@ internal sealed class ScreensaverMode : IDisposable
 
     public void Dispose()
     {
+        _disposed = true;
         _statusTimer.Stop();
         _healthTimer.Stop();
         _rotateTimer?.Stop();

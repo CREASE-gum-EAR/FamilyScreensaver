@@ -2,11 +2,13 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using FamilyScreensaver.Core.Input;
+using FamilyScreensaver.Core.Media;
 using FamilyScreensaver.Core.Settings;
 using FamilyScreensaver.Input;
 using FamilyScreensaver.Interop;
@@ -56,17 +58,67 @@ public partial class SaverWindow : Window
     internal PixelRect MonitorBounds => _bounds;
 
     /// <summary>
-    /// Creates the layout host and shows <paramref name="firstStyle"/> once the window has its final size.
+    /// Creates the layout host. Nothing shows until <see cref="ShowFirst"/>.
     /// </summary>
-    internal void AttachLayouts(LayoutServices services, DisplayStyle firstStyle)
+    internal void AttachLayouts(LayoutServices services)
     {
         Host = new LayoutHost(LayoutPanel, services);
         Loaded += (_, _) => Dispatcher.BeginInvoke(() =>
         {
             // After ApplyBounds and any DPI change, so the size and DPI are final.
             UpdateLayout();
-            Host.ShowStyle(firstStyle);
+            _sizeFinal = true;
+            if (_firstStyle is { } style)
+                Host.ShowStyle(style);
         }, DispatcherPriority.Loaded);
+    }
+
+    private bool _sizeFinal;
+    private DisplayStyle? _firstStyle;
+
+    /// <summary>Starts the slideshow with <paramref name="style"/>, once the window has its final size.</summary>
+    internal void ShowFirst(DisplayStyle style)
+    {
+        _firstStyle = style;
+        if (_sizeFinal)
+            Host?.ShowStyle(style);
+    }
+
+    private IReadOnlyList<SourceFolder>? _shownSources;
+
+    /// <summary>
+    /// Lists the photo folders, marking the ones that weren't found, with <paramref name="footer"/>
+    /// underneath; null hides the list.
+    /// </summary>
+    internal void SetSources(IReadOnlyList<SourceFolder>? sources, string footer = "")
+    {
+        SourcesFooter.Text = footer;
+        if (ReferenceEquals(sources, _shownSources))
+            return;
+        _shownSources = sources;
+        SourcesPanel.Visibility = sources is null ? Visibility.Collapsed : Visibility.Visible;
+        SourcesList.Children.Clear();
+        if (sources is null)
+            return;
+
+        SourcesTitle.Text = sources.Any(s => s.Found) ? "Some photo folders weren't found" : "Your photo folders weren't found";
+        foreach (SourceFolder source in sources)
+        {
+            var line = new TextBlock { FontSize = 20, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 4) };
+            line.Inlines.Add(new Run(source.Path) { Foreground = Brushes.White });
+            if (!source.Found)
+                line.Inlines.Add(new Run("  (not\u00A0found)") { Foreground = NotFoundBrush });
+            SourcesList.Children.Add(line);
+        }
+    }
+
+    // The settings window's dark red can't be read on black.
+    private static readonly Brush NotFoundBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xFF, 0x6B, 0x6B)));
+
+    private static Brush Freeze(Brush brush)
+    {
+        brush.Freeze();
+        return brush;
     }
 
     /// <summary>A centered message (e.g. no photos found); null hides it.</summary>
