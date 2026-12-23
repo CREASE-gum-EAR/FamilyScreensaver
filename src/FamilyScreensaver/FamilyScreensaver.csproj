@@ -12,8 +12,8 @@
 
     <!-- Version: the file version and product version shown in the .scr's Properties. Keep in step with
          the top entry of src/FamilyScreensaver.Core/VersionHistory.cs (Settings › About / Log shows that list). -->
-    <Version>2026.12.23</Version>
-    <InformationalVersion>2026-12-23 Family Calendar &amp; Agenda</InformationalVersion>
+    <Version>2026.12.24</Version>
+    <InformationalVersion>2026-12-24 Easier-to-See Months</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>Family Photo Screensaver</Product>
   </PropertyGroup>

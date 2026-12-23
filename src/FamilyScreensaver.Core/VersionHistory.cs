@@ -9,6 +9,7 @@ public static class VersionHistory
 {
     public static readonly IReadOnlyList<string> Versions = new[]
     {
+        "2026-12-24 Easier-to-See Months",
         "2026-12-23 Family Calendar & Agenda",
         "2026-12-19 Installer & Monitor Timer Fix",
         "2026-12-18 Monitor Power-Off Fix",
