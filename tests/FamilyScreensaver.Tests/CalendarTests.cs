@@ -403,6 +403,13 @@ public class CalendarSettingsTests
         Assert.Equal(("#ABCDEF", new CalendarSettings().TodayColor), (c.TextColor, c.TodayColor));
     }
 
+    [Theory]
+    [InlineData("#000000", "#0D0D0D")]
+    [InlineData("#14181F", "#20242A")]
+    [InlineData("#FFFFFF", "#F2F2F2")] // can't get lighter
+    public void OddMonths_AreASlightlyDifferentShade(string background, string expected) =>
+        Assert.Equal(expected, new CalendarSettings { BackgroundColor = background }.OddMonthBackground());
+
     [Fact]
     public void Clone_DoesNotShareCalendars()
     {

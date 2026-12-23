@@ -4,6 +4,10 @@ What changed in each version, newest first. Work that hasn't been released yet g
 
 ## Unreleased
 
+### Changed
+
+- In the family calendar and agenda, odd-numbered months have a slightly lighter shade of your background color, so you can see where the month changes.
+
 ## 2026-12-23 Family Calendar & Agenda
 
 ### Added

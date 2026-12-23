@@ -117,6 +117,17 @@ public sealed partial class CalendarSettings
         TodayOutlineColor = ColorOr(TodayOutlineColor, DefaultTodayOutline);
     }
 
+    /// <summary>
+    /// The background of odd-numbered months: <see cref="BackgroundColor"/>, slightly lighter, so the change of
+    /// month stands out. A background too close to white to get lighter becomes slightly darker instead.
+    /// </summary>
+    public string OddMonthBackground()
+    {
+        int[] rgb = [.. new[] { 1, 3, 5 }.Select(i => Convert.ToInt32(BackgroundColor.Substring(i, 2), 16))];
+        int toward = rgb.Average() > 225 ? 0 : 255;
+        return "#" + string.Concat(rgb.Select(c => ((int)Math.Round(c + (toward - c) * 0.05)).ToString("X2")));
+    }
+
     public static bool IsColor(string? text) => text is not null && HexColor().IsMatch(text);
 
     private static string ColorOr(string? text, string fallback) =>

@@ -150,7 +150,7 @@ All implement `ILayoutEngine` (Initialize(canvas, size, picker, loader), Start, 
 | `Calendar.Range` (Weeks = this week + `FutureWeeks` 0–7, or Month), `WeekStart` (Sunday / Monday) | Weeks, 3, Sunday |
 | `Calendar.AgendaWidthPercent` (15–50, of the screen's width; not on upright screens) | 15 |
 | `Calendar.CalendarFontPercent`, `AgendaFontPercent`, `DetailFontPercent` (50–200) | 100 |
-| `Calendar.*Color` (background, text, headings, lines, today, outline around today) | dark theme |
+| `Calendar.*Color` (background, text, headings, lines, today, outline around today; odd-numbered months get a slightly lighter background, `OddMonthBackground`) | dark theme |
 | `CaptionSizePercent` (50–200) | 100 |
 | `OnThisDayBoost` | 4 |
 | `OnThisDayWindowDays` | 3 |
