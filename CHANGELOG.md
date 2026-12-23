@@ -4,6 +4,8 @@ What changed in each version, newest first. Work that hasn't been released yet g
 
 ## Unreleased
 
+## 2026-12-23 Family Calendar & Agenda
+
 ### Added
 
 - A family calendar and agenda that come up over the photos every so often, on every screen. Add your calendars in Settings › Calendar with their iCal links (Google, Outlook, iCloud) or .ics files, and choose the weeks or month shown, how often, how long, the agenda's width, text sizes and colors. Calendars higher in the list go first on a day. (#1)
