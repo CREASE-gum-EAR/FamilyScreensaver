@@ -27,14 +27,14 @@ public static class DisplayRest
 
     /// <param name="idle">Time since the last keyboard or mouse input anywhere (Windows' own idle clock).</param>
     /// <param name="timeout">From <see cref="Timeout"/>.</param>
-    /// <param name="interactive">Someone is using the controls: never rest.</param>
     /// <param name="keepAwake">Q's "keep the screen on" is running: never rest.</param>
-    public static bool ShouldRest(TimeSpan idle, TimeSpan? timeout, bool interactive, bool keepAwake) =>
-        !interactive && !keepAwake && timeout is { } t && idle >= t;
+    /// <remarks>Also applies while something is full screen, which otherwise stays up for as long as it's left there.</remarks>
+    public static bool ShouldRest(TimeSpan idle, TimeSpan? timeout, bool keepAwake) =>
+        !keepAwake && timeout is { } t && idle >= t;
 
     /// <summary>Whether to turn the monitors off now, once the videos are resting.</summary>
     /// <param name="displayOff">The power plan's display-off time alone; unset means the user wants the display left on.</param>
     /// <param name="displayRequested">Something still asks Windows to keep the display on (a video call, say).</param>
-    public static bool ShouldTurnDisplayOff(TimeSpan idle, TimeSpan? displayOff, bool interactive, bool keepAwake, bool displayRequested) =>
-        !displayRequested && ShouldRest(idle, Timeout(displayOff, null), interactive, keepAwake);
+    public static bool ShouldTurnDisplayOff(TimeSpan idle, TimeSpan? displayOff, bool keepAwake, bool displayRequested) =>
+        !displayRequested && ShouldRest(idle, Timeout(displayOff, null), keepAwake);
 }

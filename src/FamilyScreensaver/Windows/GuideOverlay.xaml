@@ -75,7 +75,7 @@
 
                     <TextBlock Style="{StaticResource H3}" Text="Paused: picking a photo" />
                     <TextBlock Style="{StaticResource P}" Text="Everything stops moving and the shortcuts appear on the left. Point at a photo or use the arrow keys to highlight it; the bar at the bottom shows its date, place and file. Then:" />
-                    <TextBlock Style="{StaticResource Li}" Text="• F, Enter or double-click shows it full screen. There, ← → step through the other photos in the same folder in date order (to dip into that day or trip), and ↑ ↓ step through the photos on screen. F again (or Esc) goes back." />
+                    <TextBlock Style="{StaticResource Li}" Text="• F, Enter or double-click shows it full screen. There, ← → step through the other photos in the same folder in date order (to dip into that day or trip), and ↑ ↓ step through the photos on screen. It stays up until you close it with F again (or Esc)." />
                     <TextBlock Style="{StaticResource Li}" Text="• A full-screen video plays with sound (every other video goes quiet) and starts over when it ends, until you close it. It has a control bar: play / pause (or P), a scrub bar you can click or drag, and sound. [ and ] jump back or ahead 10 seconds." />
                     <TextBlock Style="{StaticResource Li}" Text="• M turns a video's sound on or off. Only one video plays sound at a time." />
                     <TextBlock Style="{StaticResource Li}" Text="• S favorites a photo so it comes up more often; H hides it for good (bring it back in Settings › Hidden items)." />
@@ -164,7 +164,7 @@
                     <TextBlock Style="{StaticResource Li}" Text="• Some videos (HEVC / H.265 from newer phones) need the HEVC Video Extensions from the Microsoft Store to play; until then they show as still frames or are skipped." />
                     <TextBlock Style="{StaticResource Li}" Text="• Photos with no date in them use the file's date, and photos without GPS have no place in their caption and are left out of place subsets." />
                     <TextBlock Style="{StaticResource Li}" Text="• The count of files that couldn't be shown appears under the shortcuts; the details are in Settings › About / Log." />
-                    <TextBlock Style="{StaticResource Li}" Text="• Q keeps the screen on while you're watching; otherwise Windows' usual sleep timers apply." />
+                    <TextBlock Style="{StaticResource Li}" Text="• Q keeps the screen on while you're watching; otherwise the monitors turn off at the time set in Windows, even during a full-screen video, and the screensaver closes." />
                 </StackPanel>
             </ScrollViewer>
         </DockPanel>

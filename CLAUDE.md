@@ -46,7 +46,7 @@ Windows calls the `.scr` with these args (case-insensitive; may appear as `/c:12
 
 - Only one `/s` instance at a time (named mutex).
 - Hide the cursor in `/s` mode; show it in interactive mode.
-- Set `ES_DISPLAY_REQUIRED` is NOT needed (Windows manages this), but do not block sleep longer than the system would. WPF's `MediaElement` holds display- and system-required while any video plays, so once Windows' idle clock (`GetLastInputInfo`) passes the power plan's display-off time (or sleep time, if shorter; `Core/Input/DisplayRest`), `VideoTileController.Rest` freezes every clip; input resumes them. Windows seems to restart its display countdown when the videos let go, so at the next check the app turns the monitors off itself (`SC_MONITORPOWER` posted to one of its own windows; never broadcast it, that makes the monitors flicker), unless another program is asking to keep the display on or the plan's display-off time is "never". Q (keep the screen on) and interactive mode never rest. When Windows reports the monitors off, whoever turned them off (`GUID_CONSOLE_DISPLAY_STATE` via `RegisterPowerSettingNotification`), the screensaver closes. Otherwise Esc twice is the only way out.
+- Set `ES_DISPLAY_REQUIRED` is NOT needed (Windows manages this), but do not block sleep longer than the system would. WPF's `MediaElement` holds display- and system-required while any video plays, so once Windows' idle clock (`GetLastInputInfo`) passes the power plan's display-off time (or sleep time, if shorter; `Core/Input/DisplayRest`), `VideoTileController.Rest` freezes every clip; input resumes them. Windows seems to restart its display countdown when the videos let go, so at the next check the app turns the monitors off itself (`SC_MONITORPOWER` posted to one of its own windows; never broadcast it, that makes the monitors flicker), unless another program is asking to keep the display on or the plan's display-off time is "never". This includes a full-screen video. Q (keep the screen on) never rests. When Windows reports the monitors off, whoever turned them off (`GUID_CONSOLE_DISPLAY_STATE` via `RegisterPowerSettingNotification`), the screensaver closes. Otherwise Esc twice is the only way out.
 - Build output: `FamilyScreensaver.exe` → post-build copy to `FamilyScreensaver.scr`. The release is one self-contained file (`win-x64`), `FamilyScreensaverSetup.exe`: the same program, acting as setup when its name contains "Setup" (`Modes/SetupMode.cs`, `Core/Setup`). It installs to `System32\FamilyScreensaver.scr`, asking first if a version is already there. Only the file changes run as administrator; choosing the screensaver is per user.
 - All file paths must be absolute; the working directory when Windows launches a `.scr` is unpredictable.
 
@@ -80,7 +80,7 @@ Windows calls the `.scr` with these args (case-insensitive; may appear as `/c:12
 | Q | Override windows screen of timer and keep screensaver active for a selectable amount of time (default 2 hours) |
 | Esc | Exit screensaver (Esc twice). While an item is full screen, Esc just closes full screen (like F) and doesn't count towards the two presses |
 
-- Auto-return to normal mode after N seconds of no input (setting, default 5 s, range 3–30 s).
+- Auto-return to normal mode after N seconds of no input (setting, default 5 s, range 3–30 s). Not while something is full screen, a video has sound, or the guide is open; Windows' monitor-off time still applies then.
 - In interactive mode, mouse movement does not exit.
 
 ## Content pipeline

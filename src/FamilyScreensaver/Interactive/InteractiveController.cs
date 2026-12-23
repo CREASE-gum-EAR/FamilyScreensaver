@@ -126,7 +126,8 @@ internal sealed class InteractiveController : IDisposable
                 ToastAll("Keep-screen-on time is up");
             RefreshStatus();
         }
-        if (_ticks % RestCheckTicks == 0)
+        // When resting, look at every tick whether someone is back, so the videos carry on at once.
+        if (_ticks % RestCheckTicks == 0 || (_videos.IsResting && NativeMethods.IdleTime() < TimeSpan.FromSeconds(1)))
             UpdateDisplayRest();
 
         if (!IsInteractive)
@@ -882,7 +883,7 @@ internal sealed class InteractiveController : IDisposable
     public event EventHandler? DisplayOffDue;
 
     /// <summary>
-    /// Freezes the videos once the user has been idle for the power plan's display-off (or sleep) time,
+    /// Freezes the videos, full-screen ones too, once the user has been idle for the power plan's display-off (or sleep) time,
     /// so the video player stops keeping the monitor on, then asks for the monitors to be turned off. Any
     /// input brings the videos back (see <see cref="DisplayRest"/>).
     /// </summary>
@@ -901,10 +902,12 @@ internal sealed class InteractiveController : IDisposable
 
         TimeSpan idle = NativeMethods.IdleTime();
         bool keepAwake = _keepAwake.IsActive(DateTime.Now);
-        bool rest = DisplayRest.ShouldRest(idle, _restTimeout, IsInteractive, keepAwake);
+        bool rest = DisplayRest.ShouldRest(idle, _restTimeout, keepAwake);
         if (rest != _videos.IsResting)
         {
             _videos.Rest(rest);
+            foreach (FullScreenViewer viewer in _viewers.Values)
+                viewer.Rest(rest);
             _displayOffRequested = false;
             Log.Info(rest
                 ? $"Idle past the power plan's {_restTimeout:g} display timeout: videos frozen so the monitor can turn off."
@@ -914,7 +917,7 @@ internal sealed class InteractiveController : IDisposable
 
         // Once per idle stretch. If Windows doesn't do it, its own countdown still will.
         if (rest && !_displayOffRequested
-            && DisplayRest.ShouldTurnDisplayOff(idle, _displayOffTimeout, IsInteractive, keepAwake, NativeMethods.IsDisplayRequested()))
+            && DisplayRest.ShouldTurnDisplayOff(idle, _displayOffTimeout, keepAwake, NativeMethods.IsDisplayRequested()))
         {
             _displayOffRequested = true;
             DisplayOffDue?.Invoke(this, EventArgs.Empty);
@@ -1062,9 +1065,12 @@ internal sealed class InteractiveController : IDisposable
             window.SetHelpStatus(status, warnings, onThisDay, location, flip, cluster, keepAwake);
     }
 
-    /// <summary>Don't time out of interactive mode while someone is watching or listening.</summary>
+    /// <summary>
+    /// Don't time out of interactive mode while something is full screen, a video has sound or the guide is
+    /// open. Windows' own display-off time still applies (see <see cref="UpdateDisplayRest"/>).
+    /// </summary>
     private void UpdateHold() =>
-        _input.HoldInteractive = _guideWindow is not null || _videos.AudioTile is not null || _viewers.Values.Any(v => v.IsVideoPlaying);
+        _input.HoldInteractive = _guideWindow is not null || _videos.AudioTile is not null || _viewers.Values.Any(v => v.IsOpen);
 
     private static void ToastOn(SaverWindow window, string text) => window.ShowToast(text);
 
