@@ -69,6 +69,32 @@ public static class CalendarPages
     }
 
     /// <summary>
+    /// What fits in <paramref name="lines"/> lines. On days with more, the last line is kept for "+N more"
+    /// (<c>More</c>, per day), and an event over several days is left out on all of them.
+    /// </summary>
+    public static (IReadOnlyList<WeekEntry> Shown, int[] More) Fit(IReadOnlyList<WeekEntry> week, int lines)
+    {
+        lines = Math.Max(1, lines);
+        var crowded = new bool[7];
+        foreach (WeekEntry e in week.Where(e => e.Line >= lines))
+            Array.Fill(crowded, true, e.Column, e.Span);
+
+        var shown = new List<WeekEntry>();
+        var more = new int[7];
+        foreach (WeekEntry e in week)
+        {
+            if (e.Line < lines - 1 || (e.Line == lines - 1 && !crowded.Skip(e.Column).Take(e.Span).Any(c => c)))
+            {
+                shown.Add(e);
+                continue;
+            }
+            for (int c = e.Column; c < e.Column + e.Span; c++)
+                more[c]++;
+        }
+        return (shown, more);
+    }
+
+    /// <summary>
     /// The agenda: what's over, then what's on now or still to come. <c>Now</c> is the index of the first of
     /// those, where the agenda starts before it's scrolled.
     /// </summary>

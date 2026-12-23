@@ -125,6 +125,7 @@ internal sealed class InputController : IDisposable
             Key.C => SaverKey.Settings,
             Key.D => SaverKey.DisplayStyle,
             Key.P => SaverKey.PlayPause,
+            Key.K => SaverKey.Calendar,
             Key.F1 or Key.OemQuestion => SaverKey.Help,
             Key.OemOpenBrackets or Key.OemComma => SaverKey.Rewind,
             Key.OemCloseBrackets or Key.OemPeriod => SaverKey.Forward,

@@ -39,6 +39,8 @@ public enum SaverKey
     FlipLocation,
     /// <summary>C</summary>
     Settings,
+    /// <summary>K</summary>
+    Calendar,
     Other,
 }
 
@@ -77,6 +79,9 @@ public enum SaverCommand
 
     /// <summary>Play or pause the full-screen video.</summary>
     PlayPause,
+
+    /// <summary>K: show the family calendar, or go back to the photos.</summary>
+    ToggleCalendar,
 }
 
 public enum SaverMode
@@ -163,7 +168,7 @@ public sealed class InputStateMachine
     /// <summary>
     /// Handles a key press. Returns the command to carry out, if any. In normal mode a key only brings
     /// up interactive mode (so a stray key never hides a photo), except the arrow keys, which also
-    /// select a tile straight away.
+    /// select a tile straight away, and K, which also shows the calendar.
     /// </summary>
     public SaverCommand OnKey(SaverKey key, DateTime now)
     {
@@ -193,7 +198,7 @@ public sealed class InputStateMachine
         if (Mode == SaverMode.Normal)
         {
             EnterInteractive(now);
-            return IsArrow(key) ? CommandFor(key) : SaverCommand.None;
+            return IsArrow(key) || key == SaverKey.Calendar ? CommandFor(key) : SaverCommand.None;
         }
 
         _lastInteractiveInput = now;
@@ -228,6 +233,7 @@ public sealed class InputStateMachine
         SaverKey.Settings => SaverCommand.OpenSettings,
         SaverKey.DisplayStyle => SaverCommand.NextStyle,
         SaverKey.PlayPause => SaverCommand.PlayPause,
+        SaverKey.Calendar => SaverCommand.ToggleCalendar,
         _ => SaverCommand.None,
     };
 

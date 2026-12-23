@@ -26,6 +26,7 @@ public partial class SaverWindow : Window
     private bool _interactive;
     private bool _guideOpen;
     private bool _fullScreen;
+    private bool _calendar;
     private double _uiScale = 1;
 
     internal SaverWindow(MonitorInfo monitor)
@@ -144,6 +145,25 @@ public partial class SaverWindow : Window
     internal Grid LayoutArea => LayoutPanel;
 
     internal Grid FullScreenArea => FullScreenLayer;
+
+    internal Grid CalendarArea => CalendarLayer;
+
+    /// <summary>Fades the family calendar in or out over the photos.</summary>
+    internal void SetCalendarVisible(bool visible)
+    {
+        _calendar = visible;
+        CalendarLayer.IsHitTestVisible = visible;
+        if (visible)
+            CalendarLayer.Visibility = Visibility.Visible;
+        var fade = new DoubleAnimation(visible ? 1 : 0, TimeSpan.FromSeconds(0.7));
+        fade.Completed += (_, _) =>
+        {
+            if (!_calendar)
+                CalendarLayer.Visibility = Visibility.Collapsed;
+        };
+        CalendarLayer.BeginAnimation(OpacityProperty, fade);
+        RefreshPanels();
+    }
 
     // The full-screen video's control bar (wired up by VideoControls).
     internal Button VideoPlay => VideoPlayButton;
@@ -281,10 +301,13 @@ public partial class SaverWindow : Window
     private void RefreshPanels()
     {
         bool showGuide = _interactive && _guideOpen;
-        bool showHelp = _interactive && !_guideOpen && !_fullScreen;
+        bool showHelp = _interactive && !_guideOpen && !_fullScreen && !_calendar;
+        // These are about the photos; the calendar has its own hint at the bottom.
+        StatusText.Opacity = SourcesPanel.Opacity = _calendar ? 0 : 1;
+        FilterBadge.Opacity = _calendar ? 0 : 0.8;
         Guide.Visibility = showGuide ? Visibility.Visible : Visibility.Collapsed;
         HelpPanel.Visibility = showHelp ? Visibility.Visible : Visibility.Collapsed;
-        HelpHint.Visibility = _interactive && !showHelp && !showGuide ? Visibility.Visible : Visibility.Collapsed;
+        HelpHint.Visibility = _interactive && !showHelp && !showGuide && !_calendar ? Visibility.Visible : Visibility.Collapsed;
         if (!_interactive)
         {
             ShowSelection(null, false);

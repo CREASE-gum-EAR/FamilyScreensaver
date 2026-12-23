@@ -1,5 +1,6 @@
 using System.Windows.Interop;
 using System.Windows.Threading;
+using FamilyScreensaver.Calendars;
 using FamilyScreensaver.Core;
 using FamilyScreensaver.Core.Diagnostics;
 using FamilyScreensaver.Core.Geo;
@@ -31,6 +32,7 @@ internal sealed class ScreensaverMode : IDisposable
     private readonly VideoTileController _videos;
     private readonly PlaceNames _places;
     private readonly InteractiveController _interactive;
+    private readonly CalendarController _calendar;
     private readonly List<SaverWindow> _windows = new();
     private readonly DispatcherTimer _statusTimer;
     private readonly DispatcherTimer? _rotateTimer;
@@ -87,7 +89,10 @@ internal sealed class ScreensaverMode : IDisposable
         IReadOnlyList<MonitorInfo> monitors = MonitorEnumerator.GetMonitors();
         for (int i = 0; i < monitors.Count; i++)
         {
-            var window = new SaverWindow(monitors[i]);
+            var window = new SaverWindow(monitors[i])
+            {
+                FontFamily = Captions.FontFor(Settings.CaptionFont) ?? Captions.DefaultFont, // one font for everything
+            };
             DisplayStyle style = StyleRotation.StyleFor(Settings.DisplayStyle, Settings.MultiMonitorMode, i, step: 0);
             window.AttachLayouts(services);
             _windows.Add(window);
@@ -96,7 +101,9 @@ internal sealed class ScreensaverMode : IDisposable
             window.Show();
         }
 
-        _interactive = new InteractiveController(_windows, _input, _library, _loader, _videos, _places, Settings, NextStyle);
+        _calendar = new CalendarController(_windows, _input, Settings);
+        _calendar.ShowingChanged += (_, _) => UpdateRunning();
+        _interactive = new InteractiveController(_windows, _input, _library, _loader, _videos, _places, _calendar, Settings, NextStyle);
         _interactive.SettingsRequested += (_, _) => OpenSettingsAndExit(app);
         _interactive.DisplayOffDue += (_, _) => TurnDisplayOff();
         WatchDisplayState();
@@ -262,10 +269,18 @@ internal sealed class ScreensaverMode : IDisposable
         Log.Info(sent ? "Turning the monitors off." : "Couldn't turn the monitors off; leaving it to Windows.");
     }
 
-    /// <summary>The slideshow runs unless someone is using the controls; it then picks up where it stopped.</summary>
-    private void OnModeChanged()
+    private bool _running = true;
+
+    /// <summary>
+    /// The slideshow runs unless someone is using the controls or the calendar covers it; it then picks up
+    /// where it stopped.
+    /// </summary>
+    private void UpdateRunning()
     {
-        bool run = _input.Mode != SaverMode.Interactive;
+        bool run = _input.Mode != SaverMode.Interactive && !_calendar.IsShowing;
+        if (run == _running)
+            return;
+        _running = run;
         if (run)
             _videos.Resume();
         else
@@ -277,11 +292,16 @@ internal sealed class ScreensaverMode : IDisposable
             else
                 window.Host?.Pause();
         }
+    }
 
-        // Don't switch styles while the user is looking at something.
+    private void OnModeChanged()
+    {
+        UpdateRunning();
+        // Don't switch styles while the user is looking at something. (The calendar doesn't stop this timer:
+        // stopping restarts its countdown, so a calendar that comes up often would keep the style from changing.)
         if (_rotateTimer is not null)
         {
-            if (run)
+            if (_input.Mode != SaverMode.Interactive)
                 _rotateTimer.Start();
             else
                 _rotateTimer.Stop();
@@ -361,6 +381,7 @@ internal sealed class ScreensaverMode : IDisposable
             _displayNotification = IntPtr.Zero;
         }
         _interactive.Dispose();
+        _calendar.Dispose();
         foreach (SaverWindow window in _windows)
             window.Host?.Dispose();
         _videos.Dispose();

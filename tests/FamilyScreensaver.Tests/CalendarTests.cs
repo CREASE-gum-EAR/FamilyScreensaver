@@ -109,6 +109,40 @@ public class CalendarDownloadTests
         Assert.Equal(@"\\server\share\home.ics", CalendarDownload.Resolve(@"\\server\share\home.ics").File);
     }
 
+    [Fact]
+    public async Task Get_DownloadsFromTheWeb_AndExplainsWhatWentWrong()
+    {
+        // A tiny web server on this PC: one calendar, and "not found" for anything else.
+        using var server = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        server.Start();
+        string address = $"http://127.0.0.1:{((System.Net.IPEndPoint)server.LocalEndpoint).Port}/";
+        Task serving = Task.Run(async () =>
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                using System.Net.Sockets.TcpClient client = await server.AcceptTcpClientAsync();
+                await using System.Net.Sockets.NetworkStream stream = client.GetStream();
+                using var reader = new StreamReader(stream);
+                bool found = (await reader.ReadLineAsync())!.Contains("/good.ics");
+                while (!string.IsNullOrEmpty(await reader.ReadLineAsync())) { }
+                string body = found ? "BEGIN:VCALENDAR caf\u00e9" : "secret";
+                byte[] bytes = System.Text.Encoding.UTF8.GetBytes(
+                    $"HTTP/1.1 {(found ? "200 OK" : "404 Not Found")}\r\nContent-Type: text/calendar; charset=utf-8\r\n" +
+                    $"Content-Length: {System.Text.Encoding.UTF8.GetByteCount(body)}\r\nConnection: close\r\n\r\n{body}");
+                await stream.WriteAsync(bytes);
+            }
+        });
+
+        Assert.Equal("BEGIN:VCALENDAR caf\u00e9", await CalendarDownload.GetAsync(address + "good.ics", CancellationToken.None));
+        var ex = await Assert.ThrowsAsync<CalendarException>(() => CalendarDownload.GetAsync(address + "private-key", CancellationToken.None));
+        Assert.DoesNotContain("private-key", ex.Message);
+        await serving;
+
+        server.Stop();
+        ex = await Assert.ThrowsAsync<CalendarException>(() => CalendarDownload.GetAsync(address + "good.ics", CancellationToken.None));
+        Assert.Contains("couldn't be reached", ex.Message);
+    }
+
     [Theory]
     [InlineData("home.ics")]
     [InlineData("ftp://example.com/a.ics")]
@@ -223,6 +257,22 @@ public class CalendarPagesTests
         Assert.Equal(new WeekEntry(dinner, 4, 1, 0, false, false), week.Single(e => e.Item == dinner));
         Assert.Equal(new WeekEntry(party, 6, 1, 0, false, true), week.Single(e => e.Item == party));
         Assert.DoesNotContain(week, e => e.Item == later);
+    }
+
+    [Fact]
+    public void Fit_CountsWhatDoesNotFit_AndKeepsAFullDayWhole()
+    {
+        var items = new List<CalendarItem>();
+        for (int i = 0; i < 5; i++)
+            items.Add(Item($"Monday {i}", $"2027-01-04 {9 + i:00}:00", $"2027-01-04 {10 + i:00}:00"));
+        for (int i = 0; i < 3; i++)
+            items.Add(Item($"Friday {i}", $"2027-01-08 {9 + i:00}:00", $"2027-01-08 {10 + i:00}:00"));
+
+        (IReadOnlyList<WeekEntry> shown, int[] more) = CalendarPages.Fit(CalendarPages.Week(items, new(2027, 1, 3)), 3);
+
+        Assert.Equal(new[] { 0, 3, 0, 0, 0, 0, 0 }, more); // Monday: 2 shown and "+3 more"
+        Assert.Equal(2, shown.Count(e => e.Column == 1));
+        Assert.Equal(3, shown.Count(e => e.Column == 5));  // Friday's 3 just fit
     }
 
     [Fact]
