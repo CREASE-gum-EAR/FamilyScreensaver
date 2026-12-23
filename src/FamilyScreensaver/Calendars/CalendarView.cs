@@ -34,7 +34,7 @@ internal enum CalendarSpot
 /// </summary>
 internal sealed class CalendarView : Grid
 {
-    private const double Edge = 36;
+    private const double Edge = 36, TopEdge = 20;
 
     private readonly CalendarSettings _settings;
     private readonly Brush _text, _heading, _line, _today, _todayOutline, _background;
@@ -65,9 +65,10 @@ internal sealed class CalendarView : Grid
         Width = screen.Width / scale;
         Height = screen.Height / scale;
 
-        const double footerHeight = 34;
-        var area = new Size(Width - Edge * 2, Height - Edge - footerHeight - 24);
-        var panes = new Grid { Margin = new Thickness(Edge, Edge, Edge, 0), Width = area.Width, Height = area.Height, VerticalAlignment = VerticalAlignment.Top };
+        // The color key and the hints are at the bottom of the agenda; without one, below the calendar.
+        double footerHeight = _settings.ShowAgenda ? 0 : 34;
+        var area = new Size(Width - Edge * 2, Height - TopEdge * 2 - footerHeight);
+        var panes = new Grid { Margin = new Thickness(Edge, TopEdge, Edge, 0), Width = area.Width, Height = area.Height, VerticalAlignment = VerticalAlignment.Top };
         Children.Add(panes);
 
         bool both = _settings.ShowCalendar && _settings.ShowAgenda;
@@ -99,11 +100,15 @@ internal sealed class CalendarView : Grid
             }
         }
 
-        FrameworkElement footer = state.Interactive ? Hint(both) : Legend(state.Snapshot);
-        footer.Height = footerHeight;
-        footer.Margin = new Thickness(Edge, 0, Edge, 12);
-        footer.VerticalAlignment = VerticalAlignment.Bottom;
-        Children.Add(footer);
+        if (!_settings.ShowAgenda)
+        {
+            FrameworkElement footer = state.Interactive ? Hint(state, false, 18) : Legend(state.Snapshot, 17);
+            footer.HorizontalAlignment = state.Interactive ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+            footer.Height = footerHeight;
+            footer.Margin = new Thickness(Edge, 0, Edge, 8);
+            footer.VerticalAlignment = VerticalAlignment.Bottom;
+            Children.Add(footer);
+        }
 
         if (state.Open is { } open)
             Children.Add(Box(open));
@@ -131,20 +136,14 @@ internal sealed class CalendarView : Grid
     private FrameworkElement Weeks(CalendarViewState state, Size size, bool active)
     {
         double font = 18 * _settings.CalendarFontPercent / 100.0;
-        double titleHeight = font * 2.6, headingHeight = font * 1.7, dateHeight = font * 1.65, lineHeight = font * 1.5;
+        double headingHeight = font * 1.7, lineHeight = font * 1.5;
         DateOnly today = DateOnly.FromDateTime(state.Now);
         CalendarPage page = CalendarPages.Page(_settings, today, state.PageOffset);
-        double rowHeight = (size.Height - titleHeight - headingHeight) / page.Weeks;
-        int lines = Math.Max(1, (int)((rowHeight - dateHeight - 4) / lineHeight));
+        double rowHeight = (size.Height - headingHeight) / page.Weeks;
+        int lines = Math.Max(1, (int)((rowHeight - EntryTop - 2) / lineHeight));
 
         var pane = new Grid { Width = size.Width, Height = size.Height, Tag = CalendarSpot.CalendarPane, Background = Brushes.Transparent };
-        pane.RowDefinitions.Add(new RowDefinition { Height = new GridLength(titleHeight) });
         pane.RowDefinitions.Add(new RowDefinition { Height = new GridLength(headingHeight) });
-
-        string title = page.Month is { } month
-            ? month.ToString("MMMM yyyy", CultureInfo.CurrentCulture)
-            : $"{page.First.ToString(page.First.Year == page.Last.Year ? "MMMM d" : "MMMM d, yyyy", CultureInfo.CurrentCulture)} – {page.Last.ToString("MMMM d, yyyy", CultureInfo.CurrentCulture)}";
-        pane.Children.Add(Title(title, font * 1.7, active));
 
         Grid headings = Columns();
         for (int c = 0; c < 7; c++)
@@ -154,8 +153,9 @@ internal sealed class CalendarView : Grid
             SetColumn(name, c);
             headings.Children.Add(name);
         }
-        SetRow(headings, 1);
         pane.Children.Add(headings);
+        if (active) // the keys scroll this pane, like the line under the agenda's title
+            pane.Children.Add(new Border { Height = 3, Background = _todayOutline, VerticalAlignment = VerticalAlignment.Bottom });
 
         // "31 December", or "31 Dec" on every day when the full name could be too wide for the column.
         TextBlock widest = Text("30 September", font * 1.05, _text, bold: true);
@@ -183,16 +183,6 @@ internal sealed class CalendarView : Grid
                 };
                 SetColumn(cell, c);
                 row.Children.Add(cell);
-
-                string number = CalendarPages.NamesMonth(page, day)
-                    ? day.ToString(monthFormat, CultureInfo.CurrentCulture)
-                    : day.Day.ToString(CultureInfo.CurrentCulture);
-                TextBlock date = Text(number, font * 1.05, isToday ? _text : _heading, bold: isToday);
-                date.Margin = new Thickness(8, font * 0.25, 4, 0);
-                date.VerticalAlignment = VerticalAlignment.Top;
-                date.Opacity = Outside(day) ? 0.45 : 1;
-                SetColumn(date, c);
-                row.Children.Add(date);
             }
 
             (List<WeekEntry> week, IReadOnlyList<WeekEntry> shown, int[] more) = CalendarPages.Arrange(
@@ -202,7 +192,7 @@ internal sealed class CalendarView : Grid
                 FrameworkElement element = Entry(entry, font);
                 element.Height = entry.Lines * lineHeight - 3;
                 element.VerticalAlignment = VerticalAlignment.Top;
-                element.Margin = new Thickness(entry.FromEarlier ? 0 : 5, dateHeight + entry.Line * lineHeight, entry.GoesOn ? 0 : 5, 0);
+                element.Margin = new Thickness(entry.FromEarlier ? 0 : 5, EntryTop + entry.Line * lineHeight, entry.GoesOn ? 0 : 5, 0);
                 bool outside = Enumerable.Range(entry.Column, entry.Span).All(c => Outside(first.AddDays(c)));
                 element.Opacity = outside ? 0.4 : entry.Item.End <= state.Now && entry.Item.Start < state.Now ? 0.6 : 1;
                 SetColumn(element, entry.Column);
@@ -214,7 +204,7 @@ internal sealed class CalendarView : Grid
                 if (more[c] == 0)
                     continue;
                 TextBlock text = Text($"+{more[c]} more", font * 0.9, _heading);
-                text.Margin = new Thickness(9, dateHeight + (lines - 1) * lineHeight, 4, 0);
+                text.Margin = new Thickness(9, EntryTop + (lines - 1) * lineHeight, 4, 0);
                 text.VerticalAlignment = VerticalAlignment.Top;
                 // Opens the first one that isn't shown; the arrows lead to the rest.
                 text.Tag = week.Where(e => !shown.Contains(e) && e.Column <= c && c < e.Column + e.Span).OrderBy(e => e.Item.Start).First().Item;
@@ -222,12 +212,39 @@ internal sealed class CalendarView : Grid
                 row.Children.Add(text);
             }
 
+            // Last, so the numbers lie over events that reach the bottom.
+            for (int c = 0; c < 7; c++)
+                row.Children.Add(DayNumber(first.AddDays(c), c, more[c] > 0));
+
             pane.RowDefinitions.Add(new RowDefinition { Height = new GridLength(rowHeight) });
-            SetRow(row, w + 2);
+            SetRow(row, w + 1);
             pane.Children.Add(row);
         }
         return pane;
+
+        FrameworkElement DayNumber(DateOnly day, int column, bool besideMore)
+        {
+            bool isToday = day == today;
+            string number = CalendarPages.NamesMonth(page, day)
+                ? day.ToString(besideMore ? "d MMM" : monthFormat, CultureInfo.CurrentCulture)
+                : day.Day.ToString(CultureInfo.CurrentCulture);
+            TextBlock date = Text(number, font * 1.05, isToday ? _text : _heading, bold: isToday);
+            date.Opacity = page.Month is { } m && day.Month != m.Month ? 0.45 : 1;
+            Brush behind = (isToday ? _today : _background).Clone();
+            behind.Opacity = 0.85; // readable over an event, which still shows through
+            var tab = new Border
+            {
+                Child = date, Background = behind, CornerRadius = new CornerRadius(4), Padding = new Thickness(5, 0, 5, 0),
+                Margin = new Thickness(0, 0, 4, 4), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom,
+                IsHitTestVisible = false, // clicks go to the event underneath
+            };
+            SetColumn(tab, column);
+            return tab;
+        }
     }
+
+    /// <summary>Space above a day's first event.</summary>
+    private const double EntryTop = 5;
 
     /// <summary>One event in a week: a filled bar for whole days, otherwise a dot, the time and the title.</summary>
     private FrameworkElement Entry(WeekEntry entry, double font)
@@ -306,11 +323,17 @@ internal sealed class CalendarView : Grid
             Width = size.Width, Height = size.Height, Tag = CalendarSpot.AgendaPane, Background = Brushes.Transparent, ClipToBounds = true,
         };
         var list = new StackPanel();
-        pane.Child = list;
+        var footer = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom };
+        if (state.Interactive)
+            footer.Children.Add(Hint(state, _settings.ShowCalendar, font * 0.72));
+        footer.Children.Add(Legend(state.Snapshot, font * 0.78));
+        footer.SetValue(TextBlock.FontFamilyProperty, GetValue(TextBlock.FontFamilyProperty));
+        footer.Measure(new Size(size.Width, double.PositiveInfinity));
+        pane.Child = new Grid { Children = { list, footer } };
         TextBlock heading = Title(state.AgendaOffset < 0 ? "Earlier" : "Coming up", font * 1.35, active);
         heading.Height = font * 2.1;
         list.Children.Add(heading);
-        double left = size.Height - font * 2.1;
+        double left = size.Height - font * 2.1 - footer.DesiredSize.Height - font * 0.5;
 
         (IReadOnlyList<CalendarItem> items, int now) = CalendarPages.Agenda(state.Snapshot.Items, state.Now);
         DateOnly today = DateOnly.FromDateTime(state.Now);
@@ -444,37 +467,43 @@ internal sealed class CalendarView : Grid
     // ---------- Footer ----------
 
     /// <summary>Which color is which calendar, and how old the events are when a calendar can't be updated.</summary>
-    private FrameworkElement Legend(CalendarSnapshot snapshot)
+    private FrameworkElement Legend(CalendarSnapshot snapshot, double font)
     {
-        var line = new StackPanel { Orientation = Orientation.Horizontal, ClipToBounds = true };
+        var line = new WrapPanel();
         for (int i = 0; i < _settings.Sources.Count; i++)
         {
             CalendarSource source = _settings.Sources[i];
-            line.Children.Add(new Border
-            {
-                Width = 14, Height = 14, CornerRadius = new CornerRadius(4), Background = Ink(source.Color), Margin = new Thickness(0, 0, 8, 0),
-                VerticalAlignment = VerticalAlignment.Center,
-            });
             string text = source.Name;
             if (i < snapshot.Calendars.Count && snapshot.Calendars[i] is { Problem: not null } status)
                 text += status.Updated is { } updated
                     ? $" (last updated {updated.ToString("MMM d, ", CultureInfo.CurrentCulture)}{updated.ToString("t", CultureInfo.CurrentCulture)})"
                     : " (can't be reached)";
-            TextBlock name = Text(text, 17, _heading);
+            var swatch = new Border
+            {
+                Width = font * 0.8, Height = font * 0.8, CornerRadius = new CornerRadius(font * 0.22), Background = Ink(source.Color),
+                Margin = new Thickness(0, 0, font * 0.45, 0), VerticalAlignment = VerticalAlignment.Center,
+            };
+            DockPanel.SetDock(swatch, Dock.Left);
+            TextBlock name = Text(text, font, _heading);
             name.VerticalAlignment = VerticalAlignment.Center;
-            name.Margin = new Thickness(0, 0, 28, 0);
-            line.Children.Add(name);
+            line.Children.Add(new DockPanel { Margin = new Thickness(0, font * 0.3, font * 1.4, 0), Children = { swatch, name } });
         }
         return line;
     }
 
-    private FrameworkElement Hint(bool both)
+    /// <summary>The keys, and once it's scrolled, which dates the calendar shows.</summary>
+    private FrameworkElement Hint(CalendarViewState state, bool both, double font)
     {
-        TextBlock text = Text("Paused   ·   ↑ ↓ or [ ] scroll" + (both ? "   ·   ← → calendar or agenda" : "") +
-            "   ·   Click an event (or Enter) for details   ·   K photos   ·   Space resume", 18, _text);
-        text.HorizontalAlignment = HorizontalAlignment.Center;
-        text.VerticalAlignment = VerticalAlignment.Center;
-        return new Border { Child = text };
+        string text = "Paused  ·  ↑ ↓ or [ ] scroll" + (both ? "  ·  ← → calendar or agenda" : "") +
+            "  ·  Click an event (or Enter) for details  ·  K photos  ·  Space resume";
+        if (_settings.ShowCalendar && state.PageOffset != 0)
+        {
+            CalendarPage page = CalendarPages.Page(_settings, DateOnly.FromDateTime(state.Now), state.PageOffset);
+            text = (page.Month is { } month
+                ? month.ToString("MMMM yyyy", CultureInfo.CurrentCulture)
+                : $"{page.First.ToString("MMM d, yyyy", CultureInfo.CurrentCulture)} – {page.Last.ToString("MMM d, yyyy", CultureInfo.CurrentCulture)}") + "  ·  " + text;
+        }
+        return Text(text, font, _text, wrap: _settings.ShowAgenda);
     }
 
     // ---------- Pieces ----------
