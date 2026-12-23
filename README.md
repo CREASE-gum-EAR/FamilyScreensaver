@@ -2,6 +2,8 @@
 
 A Windows screensaver that turns your own photos and videos into an animated collage. It runs offline, with no accounts and no tracking. The one exception is optional: if you add family calendars by their links, it goes online to fetch those calendars and nothing else. Your photo files are never changed, moved or deleted.
 
+![The collage wall: two rows of photos, each captioned with its date and place](docs/images/wall.jpg)
+
 ## Features
 
 - **Four display styles:** a scrolling collage wall, a shifting mosaic, photo stacks, and *Time & Place Moments*, which shows one outing at a time with where and when it happened.
@@ -11,6 +13,22 @@ A Windows screensaver that turns your own photos and videos into an animated col
 - **Subsets:** "On this day", near home, around a saved place, or everything except a place.
 - **Family calendar and agenda** that come up between the photos, from your Google, Outlook or iCloud calendar links or .ics files.
 - **Multiple monitors**, and libraries of 100,000+ files, including on network drives.
+
+## Screenshots
+
+| Mosaic | Photo stacks |
+|---|---|
+| [![Mosaic: a grid of landscape and portrait photos](docs/images/mosaic.jpg)](docs/images/mosaic.jpg) | [![Photo stacks: overlapping photos dropped on a dark background](docs/images/photo-stacks.jpg)](docs/images/photo-stacks.jpg) |
+
+| Time & Place Moments | Controls, while paused |
+|---|---|
+| [![Time & Place Moments: five photos from one afternoon, titled with the place, date and time](docs/images/moments.jpg)](docs/images/moments.jpg) | [![The paused collage with the keyboard shortcuts listed and one photo selected](docs/images/controls.jpg)](docs/images/controls.jpg) |
+
+**Family calendar and agenda**
+
+![Four weeks of color-coded events, with the agenda on the right](docs/images/calendar.jpg)
+
+The calendar events are made up. The photos are public domain or CC0, from [Wikimedia Commons](THIRD-PARTY-NOTICES.md#photos-in-the-screenshots).
 
 ## Install
 
