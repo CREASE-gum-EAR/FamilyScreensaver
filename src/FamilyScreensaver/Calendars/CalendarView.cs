@@ -34,7 +34,7 @@ internal enum CalendarSpot
 /// </summary>
 internal sealed class CalendarView : Grid
 {
-    private const double Edge = 36, TopEdge = 20;
+    private const double Edge = 10;
 
     private readonly CalendarSettings _settings;
     private readonly Brush _text, _heading, _line, _today, _todayOutline, _background;
@@ -67,8 +67,8 @@ internal sealed class CalendarView : Grid
 
         // The color key and the hints are at the bottom of the agenda; without one, below the calendar.
         double footerHeight = _settings.ShowAgenda ? 0 : 34;
-        var area = new Size(Width - Edge * 2, Height - TopEdge * 2 - footerHeight);
-        var panes = new Grid { Margin = new Thickness(Edge, TopEdge, Edge, 0), Width = area.Width, Height = area.Height, VerticalAlignment = VerticalAlignment.Top };
+        var area = new Size(Width - Edge * 2, Height - Edge * 2 - footerHeight);
+        var panes = new Grid { Margin = new Thickness(Edge, Edge, Edge, 0), Width = area.Width, Height = area.Height, VerticalAlignment = VerticalAlignment.Top };
         Children.Add(panes);
 
         bool both = _settings.ShowCalendar && _settings.ShowAgenda;
@@ -81,7 +81,7 @@ internal sealed class CalendarView : Grid
         else
         {
             // Side by side; on an upright screen, one above the other.
-            const double gap = 32;
+            const double gap = 20;
             bool upright = Height > Width;
             bool agendaFirst = _settings.AgendaSide == AgendaSide.Left;
             Size agendaSize = upright ? new Size(area.Width, area.Height * 0.36) : new Size(Width * _settings.AgendaWidthPercent / 100.0, area.Height);
