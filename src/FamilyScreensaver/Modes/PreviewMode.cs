@@ -18,12 +18,16 @@ namespace FamilyScreensaver.Modes;
 /// <c>/p &lt;hwnd&gt;</c>: a live miniature of the screensaver in the little monitor picture of the
 /// Screen Saver Settings dialog, as a WS_CHILD window. The chosen style runs at a "virtual" screen size
 /// and is scaled down, so it looks like the real thing. It uses the cached index only (no folder scan),
-/// photos only, no captions, and exits when the parent window is destroyed.
+/// photos only, no captions. The dialog keeps one parent window for as long as it is open and closes only
+/// our child window when it wants a preview gone, so <see cref="PreviewLifetime"/> decides when to exit.
 /// </summary>
 internal sealed class PreviewMode : IDisposable
 {
     /// <summary>The preview pretends to be a screen this wide (DIPs), then scales to fit.</summary>
     private const double VirtualWidth = 1280;
+
+    /// <summary>Window property on the parent holding the process id of the newest preview in it.</summary>
+    private const string NewestPreviewProperty = "FamilyScreensaver.NewestPreview";
 
     private readonly HwndSource _source;
     private readonly DispatcherTimer _parentWatch;
@@ -82,6 +86,8 @@ internal sealed class PreviewMode : IDisposable
             Height = height,
         };
         _source = new HwndSource(parameters) { RootVisual = root };
+        if (!NativeMethods.SetProp(parent, NewestPreviewProperty, Environment.ProcessId))
+            Log.Info("Could not mark the preview window; an older preview may keep running until its window closes.");
 
         DisplayStyle style = StyleRotation.StyleFor(settings.DisplayStyle, settings.MultiMonitorMode, 0, 0);
         root.Dispatcher.BeginInvoke(() =>
@@ -94,8 +100,15 @@ internal sealed class PreviewMode : IDisposable
         _parentWatch = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         _parentWatch.Tick += (_, _) =>
         {
-            if (!NativeMethods.IsWindow(parent))
+            string? exitReason = PreviewLifetime.ExitReason(
+                parentExists: NativeMethods.IsWindow(parent),
+                ownWindowExists: !_source.IsDisposed,
+                newestPreviewId: NativeMethods.GetProp(parent, NewestPreviewProperty),
+                ownId: Environment.ProcessId);
+            if (exitReason is not null)
             {
+                Log.Info($"Preview closing: {exitReason}.");
+                _parentWatch!.Stop();
                 app.RequestExit();
                 return;
             }
