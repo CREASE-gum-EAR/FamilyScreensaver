@@ -41,7 +41,7 @@ Windows calls the `.scr` with these args (case-insensitive; may appear as `/c:12
 |---|---|
 | `/s` | Run full-screen on all monitors. |
 | `/c` or `/c:<hwnd>` | Show settings dialog (owned by hwnd if given). |
-| `/p <hwnd>` | Render a small live preview as a child of `hwnd` (use `HwndSource` with `WS_CHILD`; exit when parent is destroyed). |
+| `/p <hwnd>` | Render a small live preview as a child of `hwnd` (use `HwndSource` with `WS_CHILD`; exit when the parent is destroyed, when our own child window is closed (the dialog reuses the parent and closes only the child), or when a newer preview starts in the same parent; `Core/PreviewLifetime`). |
 | *(none)* | Treat as `/c`. |
 
 - Only one `/s` instance at a time (named mutex).
