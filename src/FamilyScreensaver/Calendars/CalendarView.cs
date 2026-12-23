@@ -255,12 +255,13 @@ internal sealed class CalendarView : Grid
         var line = new DockPanel { LastChildFill = true };
         if (!item.IsBar)
         {
-            // Beside the first line.
+            // Beside the first line, filling the space before the text up to DotGap.
+            double size = DotColumn(font) - DotGap;
             var dot = new Border
             {
-                Width = font * 0.5, Height = font * 0.5, CornerRadius = new CornerRadius(font * 0.25), Background = color,
+                Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), Background = color,
                 VerticalAlignment = wraps ? VerticalAlignment.Top : VerticalAlignment.Center,
-                Margin = new Thickness(2, wraps ? font * (WrappedLine - 0.5) / 2 : 0, font * 0.35, 0),
+                Margin = new Thickness(0, wraps ? (font * WrappedLine - size) / 2 : 0, DotGap, 0),
             };
             DockPanel.SetDock(dot, Dock.Left);
             line.Children.Add(dot);
@@ -277,9 +278,14 @@ internal sealed class CalendarView : Grid
             Child = line,
             Background = item.IsBar ? color : Brushes.Transparent,
             CornerRadius = new CornerRadius(left, right, right, left),
-            Padding = new Thickness(item.IsBar ? 6 : 2, 0, 4, 0),
+            Padding = new Thickness(item.IsBar ? 6 : 0, 0, 4, 0),
         };
     }
+
+    private const double DotGap = 5;
+
+    /// <summary>From an event's left edge to its text: the dot and <see cref="DotGap"/>.</summary>
+    private static double DotColumn(double font) => 4 + font * 0.85;
 
     /// <summary>Line height of a title over two lines, in font sizes.</summary>
     private const double WrappedLine = 1.3;
@@ -309,7 +315,7 @@ internal sealed class CalendarView : Grid
         text.FontFamily = (FontFamily)GetValue(TextBlock.FontFamilyProperty);
         text.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         // What Entry and its margins leave for the text.
-        double around = (entry.FromEarlier ? 0 : 5) + (entry.GoesOn ? 0 : 5) + (entry.Item.IsBar ? 10 : 8 + font * 0.85);
+        double around = (entry.FromEarlier ? 0 : 5) + (entry.GoesOn ? 0 : 5) + (entry.Item.IsBar ? 10 : 4 + DotColumn(font));
         return text.DesiredSize.Width <= dayWidth * entry.Span - around;
     }
 
@@ -346,8 +352,22 @@ internal sealed class CalendarView : Grid
             var block = new StackPanel();
             if (day != shownDay)
             {
-                TextBlock dayText = Text(DayName(day, today), font * 0.9, day == today ? _todayOutline : _heading, bold: true, wrap: true);
-                dayText.Margin = new Thickness(0, any ? font * 0.7 : 0, 0, font * 0.3);
+                bool isToday = day == today;
+                double above = any ? font * 0.7 : 0;
+                if (isToday || day == today.AddDays(1))
+                {
+                    block.Children.Add(new Border
+                    {
+                        Child = Text(isToday ? "Today" : "Tomorrow", font, _text, bold: true),
+                        Background = isToday ? _today : _line,
+                        CornerRadius = new CornerRadius(4),
+                        Padding = new Thickness(font * 0.4, font * 0.12, font * 0.4, font * 0.12),
+                        Margin = new Thickness(0, above, 0, 0),
+                    });
+                    above = font * 0.25;
+                }
+                TextBlock dayText = Text(DayName(day, today), font * 0.9, isToday ? _todayOutline : _heading, bold: true, wrap: true);
+                dayText.Margin = new Thickness(0, above, 0, font * 0.3);
                 block.Children.Add(dayText);
                 shownDay = day;
             }
@@ -551,11 +571,8 @@ internal sealed class CalendarView : Grid
         return c.R * 0.299 + c.G * 0.587 + c.B * 0.114 > 140 ? Brushes.Black : Brushes.White;
     }
 
-    private static string DayName(DateOnly day, DateOnly today)
-    {
-        string date = day.ToString(day.Year == today.Year ? "dddd, MMMM d" : "dddd, MMMM d, yyyy", CultureInfo.CurrentCulture);
-        return day == today ? $"Today  ·  {date}" : day == today.AddDays(1) ? $"Tomorrow  ·  {date}" : date;
-    }
+    private static string DayName(DateOnly day, DateOnly today) =>
+        day.ToString(day.Year == today.Year ? "dddd, MMMM d" : "dddd, MMMM d, yyyy", CultureInfo.CurrentCulture);
 
     /// <summary>"3:30p", or "15:30" where the 24-hour clock is used.</summary>
     private static string ShortTime(DateTime time)
