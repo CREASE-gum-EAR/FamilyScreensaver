@@ -4,6 +4,11 @@ What changed in each version, newest first. Work that hasn't been released yet g
 
 ## Unreleased
 
+### Changed
+
+- A photo or video shown full screen stays up until you close it, instead of timing out. (#2)
+- The monitors turn off at the time set in Windows even while a full-screen video is playing; press Q to keep them on. (#2)
+
 ## 2026-12-19 Installer & Monitor Timer Fix
 
 ### Added

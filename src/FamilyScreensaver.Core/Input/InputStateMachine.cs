@@ -155,8 +155,8 @@ public sealed class InputStateMachine
     public bool IsExitHintVisible { get; private set; }
 
     /// <summary>
-    /// While true, interactive mode doesn't time out (e.g. a full-screen video or a video with sound is
-    /// playing). The timeout counts from the last input once this is cleared.
+    /// While true, interactive mode doesn't time out (e.g. something is full screen or a video has
+    /// sound). The timeout counts from the last input once this is cleared.
     /// </summary>
     public bool HoldInteractive { get; set; }
 

@@ -78,6 +78,19 @@ internal sealed class FullScreenViewer : IVideoControlsTarget
         _controls?.Refresh();
     }
 
+    /// <summary>
+    /// True: freeze the video so the display can turn off, remembering whether it was playing. False: carry on.
+    /// </summary>
+    public void Rest(bool rest)
+    {
+        if (_player is not { } player || !_playing)
+            return;
+        if (rest)
+            player.Pause();
+        else
+            player.Play();
+    }
+
     /// <summary>Jumps the open video to <paramref name="position"/> (kept inside the video).</summary>
     public void SeekTo(TimeSpan position)
     {

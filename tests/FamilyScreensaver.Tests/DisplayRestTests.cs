@@ -18,25 +18,23 @@ public class DisplayRestTests
     }
 
     [Fact]
-    public void Rests_OnlyWhenIdlePastTheTimeout_AndNobodyIsUsingIt()
+    public void Rests_OnlyWhenIdlePastTheTimeout()
     {
         TimeSpan? timeout = 10 * Min;
-        Assert.False(DisplayRest.ShouldRest(9 * Min, timeout, interactive: false, keepAwake: false));
-        Assert.True(DisplayRest.ShouldRest(10 * Min, timeout, interactive: false, keepAwake: false));
-        Assert.False(DisplayRest.ShouldRest(60 * Min, timeout, interactive: true, keepAwake: false));
-        Assert.False(DisplayRest.ShouldRest(60 * Min, timeout, interactive: false, keepAwake: true)); // Q
-        Assert.False(DisplayRest.ShouldRest(60 * Min, null, interactive: false, keepAwake: false));   // "never"
+        Assert.False(DisplayRest.ShouldRest(9 * Min, timeout, keepAwake: false));
+        Assert.True(DisplayRest.ShouldRest(10 * Min, timeout, keepAwake: false));
+        Assert.False(DisplayRest.ShouldRest(60 * Min, timeout, keepAwake: true)); // Q
+        Assert.False(DisplayRest.ShouldRest(60 * Min, null, keepAwake: false));   // "never"
     }
 
     [Fact]
     public void TurnsTheDisplayOff_OnlyAtItsOwnTimeout_WhenNothingNeedsIt()
     {
         TimeSpan? displayOff = 10 * Min;
-        Assert.True(DisplayRest.ShouldTurnDisplayOff(10 * Min, displayOff, interactive: false, keepAwake: false, displayRequested: false));
-        Assert.False(DisplayRest.ShouldTurnDisplayOff(9 * Min, displayOff, interactive: false, keepAwake: false, displayRequested: false));
-        Assert.False(DisplayRest.ShouldTurnDisplayOff(60 * Min, displayOff, interactive: false, keepAwake: false, displayRequested: true)); // a video call
-        Assert.False(DisplayRest.ShouldTurnDisplayOff(60 * Min, displayOff, interactive: true, keepAwake: false, displayRequested: false));
-        Assert.False(DisplayRest.ShouldTurnDisplayOff(60 * Min, displayOff, interactive: false, keepAwake: true, displayRequested: false)); // Q
-        Assert.False(DisplayRest.ShouldTurnDisplayOff(60 * Min, null, interactive: false, keepAwake: false, displayRequested: false)); // "never"
+        Assert.True(DisplayRest.ShouldTurnDisplayOff(10 * Min, displayOff, keepAwake: false, displayRequested: false));
+        Assert.False(DisplayRest.ShouldTurnDisplayOff(9 * Min, displayOff, keepAwake: false, displayRequested: false));
+        Assert.False(DisplayRest.ShouldTurnDisplayOff(60 * Min, displayOff, keepAwake: false, displayRequested: true)); // a video call
+        Assert.False(DisplayRest.ShouldTurnDisplayOff(60 * Min, displayOff, keepAwake: true, displayRequested: false)); // Q
+        Assert.False(DisplayRest.ShouldTurnDisplayOff(60 * Min, null, keepAwake: false, displayRequested: false)); // "never"
     }
 }
