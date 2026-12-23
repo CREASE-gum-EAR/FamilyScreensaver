@@ -37,13 +37,14 @@ internal sealed class CalendarView : Grid
     private const double Edge = 10;
 
     private readonly CalendarSettings _settings;
-    private readonly Brush _text, _heading, _line, _today, _todayOutline, _background;
+    private readonly Brush _text, _heading, _line, _today, _todayOutline, _background, _oddMonth;
     private ScrollViewer? _notes;
 
     public CalendarView(CalendarSettings settings, FontFamily font)
     {
         _settings = settings;
         _background = Ink(settings.BackgroundColor);
+        _oddMonth = Ink(settings.OddMonthBackground());
         _text = Ink(settings.TextColor);
         _heading = Ink(settings.HeadingColor);
         _line = Ink(settings.LineColor);
@@ -179,7 +180,7 @@ internal sealed class CalendarView : Grid
                     BorderBrush = isToday ? _todayOutline : _line,
                     BorderThickness = isToday ? new Thickness(3) : new Thickness(c == 0 ? 0 : 1, 1, 0, 0),
                     CornerRadius = new CornerRadius(isToday ? 6 : 0),
-                    Background = isToday ? _today : Brushes.Transparent,
+                    Background = isToday ? _today : MonthBackground(day),
                 };
                 SetColumn(cell, c);
                 row.Children.Add(cell);
@@ -230,7 +231,7 @@ internal sealed class CalendarView : Grid
                 : day.Day.ToString(CultureInfo.CurrentCulture);
             TextBlock date = Text(number, font * 1.05, isToday ? _text : _heading, bold: isToday);
             date.Opacity = page.Month is { } m && day.Month != m.Month ? 0.45 : 1;
-            Brush behind = (isToday ? _today : _background).Clone();
+            Brush behind = (isToday ? _today : MonthBackground(day)).Clone();
             behind.Opacity = 0.85; // readable over an event, which still shows through
             var tab = new Border
             {
@@ -326,7 +327,8 @@ internal sealed class CalendarView : Grid
         double font = 22 * textScale * _settings.AgendaFontPercent / 100.0;
         var pane = new Border
         {
-            Width = size.Width, Height = size.Height, Tag = CalendarSpot.AgendaPane, Background = Brushes.Transparent, ClipToBounds = true,
+            Width = size.Width, Height = size.Height, Tag = CalendarSpot.AgendaPane, Background = Brushes.Transparent,
+            Clip = new RectangleGeometry(new Rect(-ShadeBleed, 0, size.Width + ShadeBleed * 2, size.Height)),
         };
         var list = new StackPanel();
         var footer = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom };
@@ -376,13 +378,21 @@ internal sealed class CalendarView : Grid
             left -= block.DesiredSize.Height;
             if (left < 0 && any)
                 break;
-            list.Children.Add(block);
+            // The month's shade reaches a little past the text, without moving it.
+            list.Children.Add(new Border
+            {
+                Child = block, Background = MonthBackground(day), SnapsToDevicePixels = true, // no seams between days
+                Margin = new Thickness(-ShadeBleed, 0, -ShadeBleed, 0), Padding = new Thickness(ShadeBleed, 0, ShadeBleed, 0),
+            });
             any = true;
         }
         if (!any)
             list.Children.Add(Text("Nothing coming up", font, _heading));
         return pane;
     }
+
+    /// <summary>How far a month's shade reaches past the agenda's sides.</summary>
+    private const double ShadeBleed = 6;
 
     private FrameworkElement AgendaEntry(CalendarItem item, double font)
     {
@@ -527,6 +537,8 @@ internal sealed class CalendarView : Grid
     }
 
     // ---------- Pieces ----------
+
+    private Brush MonthBackground(DateOnly day) => day.Month % 2 == 1 ? _oddMonth : _background;
 
     private static Grid Columns()
     {
