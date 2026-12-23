@@ -36,6 +36,7 @@ public sealed partial class CalendarSettings
     public const int EveryMinutesMin = 0, EveryMinutesMax = 120; // 0 = only with K
     public const int ShowSecondsMin = 5, ShowSecondsMax = 300;
     public const int FutureWeeksMin = 0, FutureWeeksMax = 7;
+    public const int AgendaWidthPercentMin = 15, AgendaWidthPercentMax = 50;
     public const int FontPercentMin = 50, FontPercentMax = 200;
 
     /// <summary>Offered in turn as calendars are added.</summary>
@@ -52,6 +53,9 @@ public sealed partial class CalendarSettings
     public CalendarRange Range { get; set; } = CalendarRange.Weeks;
     public int FutureWeeks { get; set; } = 3;
     public AgendaSide AgendaSide { get; set; } = AgendaSide.Right;
+
+    /// <summary>Of the screen's width, when it's beside the calendar.</summary>
+    public int AgendaWidthPercent { get; set; } = 26;
 
     /// <summary>Sunday or Monday.</summary>
     public DayOfWeek WeekStart { get; set; } = DayOfWeek.Sunday;
@@ -93,6 +97,7 @@ public sealed partial class CalendarSettings
         EveryMinutes = Math.Clamp(EveryMinutes, EveryMinutesMin, EveryMinutesMax);
         ShowSeconds = Math.Clamp(ShowSeconds, ShowSecondsMin, ShowSecondsMax);
         FutureWeeks = Math.Clamp(FutureWeeks, FutureWeeksMin, FutureWeeksMax);
+        AgendaWidthPercent = Math.Clamp(AgendaWidthPercent, AgendaWidthPercentMin, AgendaWidthPercentMax);
         CalendarFontPercent = Math.Clamp(CalendarFontPercent, FontPercentMin, FontPercentMax);
         AgendaFontPercent = Math.Clamp(AgendaFontPercent, FontPercentMin, FontPercentMax);
         DetailFontPercent = Math.Clamp(DetailFontPercent, FontPercentMin, FontPercentMax);

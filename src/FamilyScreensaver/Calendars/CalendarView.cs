@@ -84,7 +84,7 @@ internal sealed class CalendarView : Grid
             const double gap = 32;
             bool upright = Height > Width;
             bool agendaFirst = _settings.AgendaSide == AgendaSide.Left;
-            Size agendaSize = upright ? new Size(area.Width, area.Height * 0.36) : new Size(Math.Max(320, area.Width * 0.27), area.Height);
+            Size agendaSize = upright ? new Size(area.Width, area.Height * 0.36) : new Size(Width * _settings.AgendaWidthPercent / 100.0, area.Height);
             Size weeksSize = upright ? new Size(area.Width, area.Height - agendaSize.Height - gap) : new Size(area.Width - agendaSize.Width - gap, area.Height);
             FrameworkElement agenda = Agenda(state, agendaSize, 1, state.Interactive && state.AgendaActive);
             FrameworkElement weeks = Weeks(state, weeksSize, state.Interactive && !state.AgendaActive);
@@ -157,11 +157,11 @@ internal sealed class CalendarView : Grid
         if (active) // the keys scroll this pane, like the line under the agenda's title
             pane.Children.Add(new Border { Height = 3, Background = _todayOutline, VerticalAlignment = VerticalAlignment.Bottom });
 
-        // "31 December", or "31 Dec" on every day when the full name could be too wide for the column.
-        TextBlock widest = Text("30 September", font * 1.05, _text, bold: true);
+        // "December 31", or "Dec 31" on every day when the full name could be too wide for the column.
+        TextBlock widest = Text("September 30", font * 1.05, _text, bold: true);
         widest.FontFamily = (FontFamily)GetValue(TextBlock.FontFamilyProperty);
         widest.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        string monthFormat = widest.DesiredSize.Width <= size.Width / 7 - 12 ? "d MMMM" : "d MMM";
+        string monthFormat = widest.DesiredSize.Width <= size.Width / 7 - 12 ? "MMMM d" : "MMM d";
 
         for (int w = 0; w < page.Weeks; w++)
         {
@@ -226,7 +226,7 @@ internal sealed class CalendarView : Grid
         {
             bool isToday = day == today;
             string number = CalendarPages.NamesMonth(page, day)
-                ? day.ToString(besideMore ? "d MMM" : monthFormat, CultureInfo.CurrentCulture)
+                ? day.ToString(besideMore ? "MMM d" : monthFormat, CultureInfo.CurrentCulture)
                 : day.Day.ToString(CultureInfo.CurrentCulture);
             TextBlock date = Text(number, font * 1.05, isToday ? _text : _heading, bold: isToday);
             date.Opacity = page.Month is { } m && day.Month != m.Month ? 0.45 : 1;
@@ -346,7 +346,7 @@ internal sealed class CalendarView : Grid
             var block = new StackPanel();
             if (day != shownDay)
             {
-                TextBlock dayText = Text(DayName(day, today), font * 0.9, day == today ? _todayOutline : _heading, bold: true);
+                TextBlock dayText = Text(DayName(day, today), font * 0.9, day == today ? _todayOutline : _heading, bold: true, wrap: true);
                 dayText.Margin = new Thickness(0, any ? font * 0.7 : 0, 0, font * 0.3);
                 block.Children.Add(dayText);
                 shownDay = day;

@@ -441,10 +441,14 @@
                             </Grid.ColumnDefinitions>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
                             <TextBlock Grid.Row="0" Style="{StaticResource Label}" Text="Agenda goes" />
                             <ComboBox Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" ItemsSource="{x:Static vm:SettingsViewModel.AgendaSides}" DisplayMemberPath="Label" SelectedValuePath="Value"
                                       SelectedValue="{Binding Settings.Calendar.AgendaSide}" />
+                            <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Agenda width" />
+                            <Slider Grid.Row="1" Grid.Column="1" x:Name="AgendaWidthSlider" TickFrequency="1" Value="{Binding Settings.Calendar.AgendaWidthPercent}" IsEnabled="{Binding IsChecked, ElementName=ShowCalendarCheck}" ToolTip="How much of the screen's width the agenda takes beside the calendar. On an upright screen it goes above or below instead, across the full width." />
+                            <TextBlock Grid.Row="1" Grid.Column="2" Style="{StaticResource Value}" Text="{Binding Value, ElementName=AgendaWidthSlider, StringFormat={}{0:0} %}" />
                         </Grid>
 
                         <TextBlock Text="Text size" FontWeight="SemiBold" Margin="0,12,0,4" />

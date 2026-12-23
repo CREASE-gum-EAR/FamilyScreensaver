@@ -392,13 +392,13 @@ public class CalendarSettingsTests
         var c = new CalendarSettings
         {
             Sources = { new() { Link = " https://example.com/a.ics ", Color = "red" }, new() { Name = "No link" } },
-            EveryMinutes = -5, ShowSeconds = 0, FutureWeeks = 99, DetailFontPercent = 1000,
+            EveryMinutes = -5, ShowSeconds = 0, FutureWeeks = 99, DetailFontPercent = 1000, AgendaWidthPercent = 90,
             WeekStart = DayOfWeek.Friday, TextColor = "#abcdef", TodayColor = "nope",
         };
         c.Normalize();
         CalendarSource source = Assert.Single(c.Sources);
         Assert.Equal(("Calendar 1", "https://example.com/a.ics", CalendarSettings.SourceColors[0]), (source.Name, source.Link, source.Color));
-        Assert.Equal((0, 5, 7, 200), (c.EveryMinutes, c.ShowSeconds, c.FutureWeeks, c.DetailFontPercent));
+        Assert.Equal((0, 5, 7, 200, 50), (c.EveryMinutes, c.ShowSeconds, c.FutureWeeks, c.DetailFontPercent, c.AgendaWidthPercent));
         Assert.Equal(DayOfWeek.Sunday, c.WeekStart);
         Assert.Equal(("#ABCDEF", new CalendarSettings().TodayColor), (c.TextColor, c.TodayColor));
     }

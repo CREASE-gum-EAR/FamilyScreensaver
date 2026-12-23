@@ -41,6 +41,7 @@ public partial class SettingsWindow : Window
 
         SetRange(CalendarEverySlider, CalendarSettings.EveryMinutesMin, CalendarSettings.EveryMinutesMax);
         SetRange(CalendarShowSlider, CalendarSettings.ShowSecondsMin, CalendarSettings.ShowSecondsMax);
+        SetRange(AgendaWidthSlider, CalendarSettings.AgendaWidthPercentMin, CalendarSettings.AgendaWidthPercentMax);
         SetRange(FutureWeeksSlider, CalendarSettings.FutureWeeksMin, CalendarSettings.FutureWeeksMax);
         foreach (Slider slider in new[] { CalendarFontSlider, AgendaFontSlider, DetailFontSlider })
             SetRange(slider, CalendarSettings.FontPercentMin, CalendarSettings.FontPercentMax);
