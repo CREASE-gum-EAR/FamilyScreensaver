@@ -6,6 +6,7 @@
     <RootNamespace>FamilyScreensaver.Core</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Ical.Net" Version="5.2.4" />
     <PackageReference Include="MetadataExtractor" Version="2.9.3" />
   </ItemGroup>
   <ItemGroup>
