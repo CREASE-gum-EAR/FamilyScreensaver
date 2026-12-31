@@ -79,7 +79,7 @@ powershell -ExecutionPolicy Bypass -File tools\publish.ps1
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each version |
 | [docs/architecture.md](docs/architecture.md) | How the code is organized, and why |
 | [docs/releasing.md](docs/releasing.md) | How to publish a new version |
-| [CLAUDE.md](CLAUDE.md) | Detailed behavior and instructions for the AI coding assistant |
+| [AGENTS.md](AGENTS.md) | Detailed behavior and instructions for AI coding assistants |
 
 ## License
 
