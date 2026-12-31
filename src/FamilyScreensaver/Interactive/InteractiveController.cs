@@ -814,7 +814,6 @@ internal sealed class InteractiveController : IDisposable
         ApplyFilterChange($"Nothing to show for \"{location.Label}\" — showing everything");
     }
 
-    /// <summary>A filter changed: start each screen afresh so it shows at once.</summary>
     /// <summary>D: Wall → Mosaic → Photo stacks → Time &amp; Place Moments on every screen (or just the one under the mouse).</summary>
     private void NextStyle()
     {
@@ -836,6 +835,7 @@ internal sealed class InteractiveController : IDisposable
         UpdateHold();
     }
 
+    /// <summary>A filter changed: start each screen afresh so it shows at once.</summary>
     private void ApplyFilterChange(string toast)
     {
         foreach (FullScreenViewer viewer in _viewers.Values)
@@ -1057,7 +1057,7 @@ internal sealed class InteractiveController : IDisposable
                 any |= window.Host?.Scrub(screens) == true;
         }
         if (!any)
-            ToastOn(only ?? MessageWindow, "Rewind and fast-forward work in the Wall style");
+            ToastOn(only ?? MessageWindow, "Rewind and fast-forward work in the Wall and Time & Place Moments styles");
     }
 
     // ---------- Status ----------

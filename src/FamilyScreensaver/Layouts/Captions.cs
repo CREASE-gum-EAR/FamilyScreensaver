@@ -7,7 +7,7 @@ using FamilyScreensaver.Core.Media;
 namespace FamilyScreensaver.Layouts;
 
 /// <summary>
-/// Date and place captions ("June 2014" / "Asheville, NC") laid over the bottom of a tile. Text size
+/// Date and place captions ("June 14, 2014" / "Asheville, NC") laid over the bottom of a tile. Text size
 /// follows the tile's size; tiles too small to read get no caption.
 /// </summary>
 internal static class Captions
