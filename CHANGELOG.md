@@ -4,6 +4,8 @@ What changed in each version, newest first. Work that hasn't been released yet g
 
 ## Unreleased
 
+## 2026-12-31 Reconnecting Folders
+
 ### Fixed
 
 - If a photo folder disconnects while the screensaver is running, such as a server or USB drive, its photos come back by themselves when it does. Before, the ones that failed to load were skipped until the next start.
