@@ -196,7 +196,7 @@ $env:FAMILYSCREENSAVER_DISPLAY_TIMEOUT_SECONDS = "20"  # optional: pretend the d
 8. Captions and offline reverse geocoding.
 9. `/p` preview mode, polish, performance pass with a 20k+ item folder, publish script.
 
-## Working conventions for Claude
+## Working conventions for AI assistants
 
 - This project targets Windows; WPF cannot build on Linux/macOS. If the session isn't on Windows, write code carefully and ask the user to build and run it.
 - Keep UI-free logic (indexer, picker, settings, geocoder) testable and covered by xUnit tests.
