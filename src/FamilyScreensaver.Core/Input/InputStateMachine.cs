@@ -74,7 +74,7 @@ public enum SaverCommand
     /// <summary>C: close the screensaver and open its Settings.</summary>
     OpenSettings,
 
-    /// <summary>Wall → Mosaic → Photo stacks → Wall, for this session only.</summary>
+    /// <summary>Wall → Mosaic → Photo stacks → Time &amp; Place Moments → Wall, for this session only.</summary>
     NextStyle,
 
     /// <summary>Play or pause the full-screen video.</summary>

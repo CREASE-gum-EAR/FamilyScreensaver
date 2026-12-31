@@ -251,15 +251,17 @@
                     </TextBlock>
                     <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource ActionText}" Text="Highlight a photo or video" />
                     <TextBlock Grid.Row="2" Style="{StaticResource KeyText}">
-                        <Run Text="F  or" /><LineBreak /><Run Text="double-click" FontWeight="Normal" />
+                        <Run Text="F  or  Enter" /><LineBreak /><Run Text="or double-click" FontWeight="Normal" />
                     </TextBlock>
                     <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource ActionText}" Text="Full screen on / off, Esc also closes it (← → more from its folder, ↑ ↓ others on screen)" TextWrapping="Wrap" />
                     <TextBlock Grid.Row="3" Style="{StaticResource KeyText}" Text="M" />
                     <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource ActionText}" Text="Sound on / off for the selected video (plays to the end)" TextWrapping="Wrap" />
                     <TextBlock Grid.Row="4" Style="{StaticResource KeyText}" Text="D" />
                     <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource ActionText}" Text="Switch display style (Wall / Mosaic / Photo stacks / Time &amp; Place Moments)" TextWrapping="Wrap" />
-                    <TextBlock Grid.Row="5" Style="{StaticResource KeyText}" Text="[  ]  or wheel" />
-                    <TextBlock Grid.Row="5" Grid.Column="1" Style="{StaticResource ActionText}" Text="Rewind / fast-forward (Wall style; 10 s in a full-screen video, P to pause)" TextWrapping="Wrap" />
+                    <TextBlock Grid.Row="5" Style="{StaticResource KeyText}">
+                        <Run Text="[  ]  or  ,  ." /><LineBreak /><Run Text="or wheel" FontWeight="Normal" />
+                    </TextBlock>
+                    <TextBlock Grid.Row="5" Grid.Column="1" Style="{StaticResource ActionText}" Text="Rewind / fast-forward (Wall and Moments styles; 10 s in a full-screen video, P to pause)" TextWrapping="Wrap" />
                     <TextBlock Grid.Row="6" Style="{StaticResource KeyText}" Text="Q" />
                     <TextBlock Grid.Row="6" Grid.Column="1" Style="{StaticResource ActionText}" TextWrapping="Wrap">
                         <Run Text="Keep the screen on" /><Run x:Name="KeepAwakeState" Foreground="#FF9FD0FF" />

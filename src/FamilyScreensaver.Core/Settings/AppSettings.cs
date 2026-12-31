@@ -136,11 +136,6 @@ public sealed class AppSettings
     }
 
     /// <summary>
-    /// Repairs values that a hand-edited or older file may contain: clamps numbers to
-    /// <see cref="SettingLimits"/>, resets unknown enum values, and cleans the folder list
-    /// (drops blank and relative paths and case-insensitive duplicates).
-    /// </summary>
-    /// <summary>
     /// Brings a file saved by an older version up to date: a setting still at that version's default
     /// (so most likely never chosen) moves to the new default. Call before <see cref="Normalize"/>.
     /// </summary>
@@ -162,6 +157,11 @@ public sealed class AppSettings
         Version = CurrentVersion;
     }
 
+    /// <summary>
+    /// Repairs values that a hand-edited or older file may contain: clamps numbers to
+    /// <see cref="SettingLimits"/>, resets unknown enum values, and cleans the folder list
+    /// (drops blank and relative paths and case-insensitive duplicates).
+    /// </summary>
     public void Normalize()
     {
         Folders = NormalizeFolders(Folders);

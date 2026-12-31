@@ -4,6 +4,10 @@ What changed in each version, newest first. Work that hasn't been released yet g
 
 ## Unreleased
 
+### Fixed
+
+- The guide, the shortcut panel and the rewind message now match the app: rewind and fast-forward also work in Time & Place Moments, Enter and , . are listed, and the settings tabs have their real names.
+
 ## 2026-12-24 Easier-to-See Months
 
 ### Changed
