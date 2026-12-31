@@ -6,6 +6,7 @@ What changed in each version, newest first. Work that hasn't been released yet g
 
 ### Fixed
 
+- If a photo folder disconnects while the screensaver is running, such as a server or USB drive, its photos come back by themselves when it does. Before, the ones that failed to load were skipped until the next start.
 - The guide, the shortcut panel and the rewind message now match the app: rewind and fast-forward also work in Time & Place Moments, Enter and , . are listed, and the settings tabs have their real names.
 
 ## 2026-12-24 Easier-to-See Months

@@ -15,6 +15,7 @@ internal sealed record LoadedMedia(MediaItem Item, BitmapSource Image);
 internal sealed class DecodeAheadQueue : IDisposable
 {
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan FailureDelay = TimeSpan.FromSeconds(0.25);
 
     private readonly MediaPicker _picker;
     private readonly ImageLoader _loader;
@@ -120,6 +121,8 @@ internal sealed class DecodeAheadQueue : IDisposable
             if (image is null)
             {
                 _picker.MarkUnavailable(item);
+                // If the whole folder has gone, don't race through the library before that's noticed.
+                await Task.Delay(FailureDelay, _cancellation.Token).ConfigureAwait(false);
                 return;
             }
 

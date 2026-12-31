@@ -260,6 +260,22 @@ public class MediaPickerTests
     }
 
     [Fact]
+    public void RetryFolders_GivesFailedItemsThereAFreshChance()
+    {
+        var onDrive = new MediaItem { Path = @"E:\Pictures\1.jpg", Taken = Today.AddYears(-1) };
+        var picker = Create(new[] { Item(1), onDrive });
+        int failed = 0;
+        picker.ItemFailed += (_, _) => failed++;
+        picker.MarkUnavailable(onDrive);
+        picker.MarkUnavailable(Item(1));
+        Assert.Equal(2, failed);
+        Assert.Equal(0, picker.EligibleCount);
+
+        picker.RetryFolders(new[] { @"E:\Pictures" });
+        Assert.Equal(1, picker.EligibleCount);
+    }
+
+    [Fact]
     public void ClipStart_IsZeroForShortOrUnknownVideos()
     {
         var picker = Create(Library(1));

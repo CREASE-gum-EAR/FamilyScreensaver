@@ -334,6 +334,10 @@ public sealed class MediaIndexer
                     progress?.Report(new ScanProgress(found.Count, false, 0, 0, 0));
                 }
             }
+            // Subfolders that vanish are skipped without an error, so make sure the folder itself is still
+            // there; otherwise its items would be taken for deleted.
+            if (!Directory.Exists(folder))
+                throw new DirectoryNotFoundException("The folder went away during the scan.");
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)

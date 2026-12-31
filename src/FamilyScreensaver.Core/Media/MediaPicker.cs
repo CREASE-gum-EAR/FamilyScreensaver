@@ -123,8 +123,12 @@ public sealed class MediaPicker
         }
     }
 
+    /// <summary>Raised on the calling thread when an item couldn't be shown: its folder may have gone away.</summary>
+    public event EventHandler? ItemFailed;
+
     /// <summary>
-    /// Excludes an item for the rest of this session, e.g. because it couldn't be opened or decoded.
+    /// Excludes an item because it couldn't be opened or decoded: for the rest of this session, unless its
+    /// folder turns out to have been away (<see cref="RetryFolders"/>, <see cref="SetOfflineFolders"/>).
     /// Also releases it.
     /// </summary>
     public void MarkUnavailable(MediaItem item)
@@ -133,6 +137,17 @@ public sealed class MediaPicker
         {
             _inUse.Remove(item.Path);
             if (_unavailable.Add(item.Path))
+                _dirty = true;
+        }
+        ItemFailed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Gives items in these folders that couldn't be opened a fresh chance: the folder was away for a moment.</summary>
+    public void RetryFolders(IReadOnlyList<string> folders)
+    {
+        lock (_gate)
+        {
+            if (_unavailable.RemoveWhere(path => folders.Any(folder => MediaIndexer.IsUnder(path, folder))) > 0)
                 _dirty = true;
         }
     }

@@ -110,7 +110,7 @@ internal sealed class ScreensaverMode : IDisposable
 
         // Primary monitor's window takes keyboard focus.
         _windows[0].Activate();
-        _library.SourcesChanged += (_, _) => app.Dispatcher.BeginInvoke(UpdateStatus);
+        _library.SourcesChanged += (_, _) => app.Dispatcher.BeginInvoke(OnSourcesChanged);
         _library.Start();
 
         // RotateMinutes 0 means never: Rotate then just shows the first style.
@@ -310,6 +310,7 @@ internal sealed class ScreensaverMode : IDisposable
 
     /// <summary>The slideshow has started (it waits for the check that the photo folders are there).</summary>
     private bool _showing;
+    private bool _shown; // every monitor has shown photos
     private DateTime? _noticeUntil;
     private bool _disposed;
 
@@ -336,6 +337,15 @@ internal sealed class ScreensaverMode : IDisposable
         return true;
     }
 
+    /// <summary>A folder went away or came back: watch what's on screen again, in case it all goes.</summary>
+    private void OnSourcesChanged()
+    {
+        if (_disposed)
+            return;
+        UpdateStatus();
+        _statusTimer.Start();
+    }
+
     private void UpdateStatus()
     {
         if (_disposed)
@@ -346,7 +356,7 @@ internal sealed class ScreensaverMode : IDisposable
         // Nothing can be shown until a folder is back: keep the list up rather than a blank screen.
         bool waiting = sources is not null && (noneFound || _library.State == LibraryState.Empty);
 
-        if (_library.State == LibraryState.Ready)
+        if (_library.State == LibraryState.Ready && !_shown)
             _interactive.DropEmptyLocationFilter();
         foreach (SaverWindow window in _windows)
         {
@@ -364,9 +374,13 @@ internal sealed class ScreensaverMode : IDisposable
             window.SetStatus(status);
         }
 
-        // Once every monitor is showing photos the status can't come back, so stop checking.
+        // Once every monitor is showing photos, the status can only come back if a folder goes away.
         if (_windows.All(w => w.Host?.HasContent == true))
-            _statusTimer.Stop();
+        {
+            _shown = true;
+            if (sources is null)
+                _statusTimer.Stop();
+        }
     }
 
     public void Dispose()
