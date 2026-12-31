@@ -174,7 +174,7 @@ The settings window's tabs are Photos, Display, Videos, Selection, Places, Calen
 ## Robustness
 
 - Corrupt/unreadable files: log and skip, never crash. Make the log viewable in settings with an option to reset the log. Show a running count in the interactive mode screen.
-- Missing/unplugged folders (e.g. network or USB drive): use the cached index for items that still exist; show a friendly message if nothing is available. Every folder is checked at startup (5 s limit each, all at once); if any is missing, all of them are listed with "(not found)" for `InteractiveTimeoutSeconds` before the photos start, and for as long as nothing can be shown. Folders missing at startup are left out of the picker and checked again every 5 s; one that's back is shown at once and rescanned. (A folder lost while running isn't handled yet; see Known gaps.) Show a message of any missing or unplugged folder when in the interactive mode screen.
+- Missing/unplugged folders (e.g. network or USB drive): use the cached index for items that still exist; show a friendly message if nothing is available. Every folder is checked at startup (5 s limit each, all at once); if any is missing, all of them are listed with "(not found)" for `InteractiveTimeoutSeconds` before the photos start, and for as long as nothing can be shown. Folders are checked every 5 s for as long as it runs, and within a second of a file failing to open (`Core/Media/FolderWatch`). One that misses two checks in a row is left out of the picker; one that's back is shown at once, including items that failed meanwhile, and rescanned. If everything on screen runs out, the list of folders comes back. Show a message of any missing or unplugged folder when in the interactive mode screen.
 - Wrap startup in a global exception handler that logs to `%AppData%\FamilyScreensaver\log.txt` and exits cleanly, because a crashing screensaver is confusing to the user.
 - Never modify, move, or delete the user's media files. Hide/favorite are stored only in `marks.json`.
 
@@ -196,7 +196,6 @@ $env:FAMILYSCREENSAVER_DISPLAY_TIMEOUT_SECONDS = "20"  # optional: pretend the d
 
 Not built yet. Ask before starting one.
 
-- A folder that disconnects while the screensaver is running isn't noticed: its items fail to load and are skipped until the next start. It should be left out and watched like one missing at startup.
 - More than one way to choose or order photos (today there's one: weights plus a low-discrepancy sequence).
 
 ## Working conventions for AI assistants
