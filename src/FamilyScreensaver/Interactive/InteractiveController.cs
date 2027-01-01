@@ -1,33 +1,30 @@
 using System.Globalization;
 using System.IO;
 using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using FamilyScreensaver.Calendars;
 using FamilyScreensaver.Core.Diagnostics;
 using FamilyScreensaver.Core.Geo;
 using FamilyScreensaver.Core.Input;
-using FamilyScreensaver.Core.Layouts;
 using FamilyScreensaver.Core.Media;
 using FamilyScreensaver.Core.Settings;
 using FamilyScreensaver.Input;
 using FamilyScreensaver.Interop;
-using FamilyScreensaver.Layouts;
 using FamilyScreensaver.Media;
 using FamilyScreensaver.Windows;
 
 namespace FamilyScreensaver.Interactive;
 
 /// <summary>
-/// Interactive mode: selecting tiles (arrow keys or mouse) across all monitors, and the actions on
-/// them (full screen, sound, favorite, hide), plus the global ones ("On this day", keep the screen on,
-/// help, rewind/fast-forward). UI thread only.
+/// Interactive mode orchestrator: wires keyboard/mouse commands to tile selection, full-screen viewing,
+/// audio focus, filters, power/display rest, the guide overlay, and the family calendar. UI thread only.
 /// </summary>
 internal sealed class InteractiveController : IDisposable
 {
     private static readonly TimeSpan TickInterval = TimeSpan.FromMilliseconds(150);
+    private static readonly TimeSpan VideoJump = TimeSpan.FromSeconds(10);
+    private const int RestCheckTicks = 13;       // about every 2 s (the tick is 150 ms)
     private const double ScrubStep = 0.25;       // screens per key press
     private const double WheelScrubStep = 0.15;  // screens per wheel notch
     private const double PointerSelectDistance = 4;
@@ -39,35 +36,43 @@ internal sealed class InteractiveController : IDisposable
     private readonly VideoTileController _videos;
     private readonly PlaceNames _places;
     private readonly CalendarController _calendar;
-    private readonly IReadOnlyList<LocationFilter> _locationCycle;
+    private readonly FilterController _filters;
+    private readonly DisplayPowerController _power;
+    private readonly TileSelector _selector;
     private readonly Dictionary<SaverWindow, FullScreenViewer> _viewers = new();
-    private readonly KeepAwakeSchedule _keepAwake = new();
     private readonly DispatcherTimer _timer;
     private readonly Func<SaverWindow?, (IReadOnlyList<SaverWindow> Changed, DisplayStyle Style)> _nextStyle;
 
-    private SaverWindow? _selectedWindow;
-    private MediaItem? _selected;
-    private Rect _selectedBounds;
     private SaverWindow? _pointerWindow;
     private Point _lastPointer = new(double.NaN, double.NaN);
     private SaverWindow? _guideWindow;
-    private bool _aroundHere;
+    private FolderBrowser? _folder;
+    private DispatcherTimer? _reselectTimer;
     private int _ticks;
 
     public InteractiveController(IReadOnlyList<SaverWindow> windows, InputController input, MediaLibrary library,
         ImageLoader loader, VideoTileController videos, PlaceNames places, CalendarController calendar, AppSettings settings,
         Func<SaverWindow?, (IReadOnlyList<SaverWindow> Changed, DisplayStyle Style)> nextStyle)
     {
-        _nextStyle = nextStyle;
-        _places = places;
-        _calendar = calendar;
-        _calendar.OpenChanged += (_, _) => UpdateHold();
-        _locationCycle = LocationFilter.Cycle(settings.Home, settings.Places);
         _windows = windows;
         _input = input;
         _library = library;
         _loader = loader;
         _videos = videos;
+        _places = places;
+        _calendar = calendar;
+        _nextStyle = nextStyle;
+
+        _filters = new FilterController(library, places, settings);
+        _selector = new TileSelector(windows, ShowSelected);
+        _power = new DisplayPowerController(videos, rest =>
+        {
+            foreach (FullScreenViewer viewer in _viewers.Values)
+                viewer.Rest(rest);
+        });
+        _power.DisplayOffDue += (_, _) => DisplayOffDue?.Invoke(this, EventArgs.Empty);
+
+        _calendar.OpenChanged += (_, _) => UpdateHold();
 
         foreach (SaverWindow window in windows)
         {
@@ -102,13 +107,30 @@ internal sealed class InteractiveController : IDisposable
     /// <summary>C: the user wants to leave the screensaver for its Settings window.</summary>
     public event EventHandler? SettingsRequested;
 
+    /// <summary>The power plan's display-off time is up and nothing needs the display: turn the monitors off.</summary>
+    public event EventHandler? DisplayOffDue;
+
     private bool IsInteractive => _input.Mode == SaverMode.Interactive;
+
+    private SaverWindow MessageWindow => _selector.SelectedWindow ?? _pointerWindow ?? _windows[0];
+
+    private FullScreenViewer? OpenVideoViewer => _viewers.Values.FirstOrDefault(v => v.IsOpen && v.HasVideo);
+
+    /// <summary>
+    /// If the screensaver started with a location filter that has nothing in it, show everything
+    /// instead of an empty screen. Call once the library has loaded.
+    /// </summary>
+    public void DropEmptyLocationFilter()
+    {
+        if (_filters.DropEmptyStartFilter() is { } message)
+            ApplyFilterChange(message);
+    }
 
     private void OnModeChanged()
     {
         if (IsInteractive)
         {
-            UpdateDisplayRest(); // input: videos play again at once
+            _power.UpdateDisplayRest(); // input: videos play again at once
             RefreshStatus();
             return;
         }
@@ -117,30 +139,28 @@ internal sealed class InteractiveController : IDisposable
         CloseGuide();
         foreach (FullScreenViewer viewer in _viewers.Values)
             viewer.Close();
-        ClearSelection();
+        _selector.Clear();
         UpdateHold();
     }
 
     private void OnTick()
     {
         _ticks++;
-        if (_keepAwake.Expire(DateTime.Now))
+        if (_power.ExpireIfDue(DateTime.Now) is { } message)
         {
-            ApplyKeepAwake();
-            Log.Info("Keep-screen-on time is up.");
             if (IsInteractive)
-                ToastAll("Keep-screen-on time is up");
+                ToastAll(message);
             RefreshStatus();
         }
         // When resting, look at every tick whether someone is back, so the videos carry on at once.
-        if (_ticks % RestCheckTicks == 0 || (_videos.IsResting && NativeMethods.IdleTime() < TimeSpan.FromSeconds(1)))
-            UpdateDisplayRest();
+        if (_ticks % RestCheckTicks == 0 || (_power.IsResting && NativeMethods.IdleTime() < TimeSpan.FromSeconds(1)))
+            _power.UpdateDisplayRest();
 
         if (!IsInteractive)
             return;
 
         // Tiles can move (rewind, a new print dropping) or go away (scrolled off, replaced).
-        UpdateSelection();
+        _selector.Update(skipIfOpen: _selector.SelectedWindow is { } w && _viewers[w].IsOpen);
         if (_ticks % 13 == 0)
             RefreshStatus();
     }
@@ -164,11 +184,27 @@ internal sealed class InteractiveController : IDisposable
                 case SaverCommand.ToggleMute: ToggleSound(); break;
                 case SaverCommand.ToggleFavorite: ToggleFavorite(); break;
                 case SaverCommand.Hide: HideSelected(); break;
-                case SaverCommand.ToggleOnThisDay: ToggleOnThisDay(); break;
-                case SaverCommand.KeepAwake: CycleKeepAwake(); break;
-                case SaverCommand.CycleLocation: CycleLocation(); break;
-                case SaverCommand.AroundHere: ToggleAroundHere(); break;
-                case SaverCommand.FlipLocation: FlipLocation(); break;
+                case SaverCommand.ToggleOnThisDay:
+                    ApplyFilterResult(_filters.ToggleOnThisDay());
+                    break;
+                case SaverCommand.KeepAwake:
+                    ToastAll(_power.CycleKeepAwake());
+                    RefreshStatus();
+                    break;
+                case SaverCommand.CycleLocation:
+                    ApplyFilterResult(_filters.CycleLocation());
+                    break;
+                case SaverCommand.AroundHere:
+                    MediaItem? item = _viewers.Values.Select(v => v.Item).FirstOrDefault(i => i is not null) ?? _selector.Selected;
+                    (bool changed, string? message, bool targetOnly) = _filters.ToggleAroundHere(item);
+                    if (changed && message is not null)
+                        ApplyFilterChange(message);
+                    else if (message is not null)
+                        ToastOn(targetOnly ? MessageWindow : _windows[0], message);
+                    break;
+                case SaverCommand.FlipLocation:
+                    ApplyFilterResult(_filters.FlipLocation());
+                    break;
                 case SaverCommand.OpenSettings: SettingsRequested?.Invoke(this, EventArgs.Empty); break;
                 case SaverCommand.NextStyle: NextStyle(); break;
                 case SaverCommand.ToggleHelp: ToggleHelp(); break;
@@ -208,15 +244,15 @@ internal sealed class InteractiveController : IDisposable
                     return;
                 _lastPointer = e.Position;
                 if (!fullScreen)
-                    SelectAt(e.Window, e.Position);
+                    _selector.SelectAt(e.Window, e.Position);
                 break;
             case PointerAction.Click:
                 if (!fullScreen)
-                    SelectAt(e.Window, e.Position);
+                    _selector.SelectAt(e.Window, e.Position);
                 break;
             case PointerAction.DoubleClick:
                 if (!fullScreen)
-                    SelectAt(e.Window, e.Position);
+                    _selector.SelectAt(e.Window, e.Position);
                 ToggleFullScreen();
                 break;
             case PointerAction.Wheel:
@@ -226,39 +262,7 @@ internal sealed class InteractiveController : IDisposable
         }
     }
 
-    // ---------- Selection ----------
-
-    private readonly record struct TileBounds(SelectableTile Tile, Rect Bounds);
-
-    private static List<TileBounds> VisibleTiles(SaverWindow window)
-    {
-        var result = new List<TileBounds>();
-        if (window.Host is null)
-            return result;
-        var screen = new Rect(0, 0, window.ActualWidth, window.ActualHeight);
-        foreach (SelectableTile tile in window.Host.GetSelectableTiles())
-        {
-            if (BoundsIn(window, tile.Element) is { } bounds && bounds.IntersectsWith(screen))
-                result.Add(new TileBounds(tile, bounds));
-        }
-        return result;
-    }
-
-    private static Rect? BoundsIn(SaverWindow window, FrameworkElement element)
-    {
-        if (!element.IsVisible || element.ActualWidth <= 0)
-            return null;
-        try
-        {
-            return element.TransformToAncestor(window).TransformBounds(new Rect(element.RenderSize));
-        }
-        catch (InvalidOperationException)
-        {
-            return null; // no longer in this window
-        }
-    }
-
-    private static CellRect ToCell(Rect r) => new(r.X, r.Y, r.Width, r.Height);
+    // ---------- Selection & full-screen browsing ----------
 
     private void Navigate(NavDirection direction)
     {
@@ -270,56 +274,13 @@ internal sealed class InteractiveController : IDisposable
             return;
         }
 
-        if (_selected is null || _selectedWindow is null)
-        {
-            // Start in the middle of the screen the mouse was last on (or the main one).
-            SaverWindow window = _pointerWindow ?? _windows[0];
-            List<TileBounds> start = VisibleTiles(window);
-            int first = SpatialNavigator.Nearest(start.Select(t => ToCell(t.Bounds)).ToList(), window.ActualWidth / 2, window.ActualHeight / 2);
-            if (first >= 0)
-                Select(window, start[first]);
-            else
-                ToastOn(window, "Nothing to select yet");
+        if (!_selector.Navigate(direction, _pointerWindow ?? _windows[0]))
             return;
-        }
-
-        SaverWindow fromWindow = _selectedWindow;
-        List<TileBounds> tiles = VisibleTiles(fromWindow);
-        var rects = tiles.Select(t => ToCell(t.Bounds)).ToList();
-        int current = tiles.FindIndex(t => SameItem(t.Tile.Item, _selected));
-        if (current < 0)
-        {
-            rects.Add(ToCell(_selectedBounds));
-            current = rects.Count - 1;
-        }
-
-        int next = SpatialNavigator.Next(rects, current, direction);
-        if (next >= 0 && next < tiles.Count)
-        {
-            Select(_selectedWindow, tiles[next]);
-        }
-        else if (NeighborWindow(_selectedWindow, direction) is { } other)
-        {
-            // Off the edge of this screen: carry on onto the next monitor that way.
-            List<TileBounds> otherTiles = VisibleTiles(other);
-            Rect from = _selectedBounds;
-            double along = direction is NavDirection.Left or NavDirection.Right
-                ? (from.Y + from.Height / 2) / Math.Max(1, _selectedWindow.ActualHeight) * other.ActualHeight
-                : (from.X + from.Width / 2) / Math.Max(1, _selectedWindow.ActualWidth) * other.ActualWidth;
-            int entry = SpatialNavigator.EnterFrom(otherTiles.Select(t => ToCell(t.Bounds)).ToList(), direction,
-                other.ActualWidth, other.ActualHeight, along);
-            if (entry >= 0)
-                Select(other, otherTiles[entry]);
-        }
-        else
-        {
-            return;
-        }
 
         // In full screen, ↑ ↓ step through the photos on screen.
         if (_viewers.Values.FirstOrDefault(v => v.IsOpen) is { } viewer)
         {
-            if (viewer != _viewers[_selectedWindow!])
+            if (viewer != _viewers[_selector.SelectedWindow!])
                 viewer.Close();
             OpenFullScreen();
         }
@@ -341,9 +302,7 @@ internal sealed class InteractiveController : IDisposable
         }
 
         SilenceAll(except: null);
-        _selectedWindow?.ShowSelection(null, false);
-        _selectedWindow = window;
-        _selected = next;
+        _selector.SetSelectionWithoutBounds(window, next);
         viewer.Show(next, placeholder: null);
         if (next.Kind == MediaKind.Video)
             SilenceAll(except: viewer); // a full-screen video starts with sound: the only one
@@ -351,9 +310,6 @@ internal sealed class InteractiveController : IDisposable
         UpdateHold();
     }
 
-    private FolderBrowser? _folder;
-
-    /// <summary>The folder list for <paramref name="item"/>, reused while browsing the same folder.</summary>
     private FolderBrowser FolderFor(MediaItem item)
     {
         if (_folder is null || !_folder.Contains(item))
@@ -361,7 +317,14 @@ internal sealed class InteractiveController : IDisposable
         return _folder;
     }
 
-    /// <summary>The info bar for a full-screen item, with where it is in its folder.</summary>
+    private void ShowSelected(SaverWindow window, MediaItem item, Rect bounds)
+    {
+        bool favorite = _library.Marks.IsFavorite(item.Path);
+        window.ShowSelection(bounds, favorite);
+        (string title, string detail) = Describe(item, favorite);
+        window.ShowInfo(title, detail);
+    }
+
     private void ShowFullScreenInfo(SaverWindow window, MediaItem item)
     {
         (string title, string detail) = Describe(item, _library.Marks.IsFavorite(item.Path));
@@ -369,100 +332,6 @@ internal sealed class InteractiveController : IDisposable
         string folderName = Path.GetFileName(folder.Folder.TrimEnd(Path.DirectorySeparatorChar));
         detail = $"← → more from “{folderName}” ({folder.PositionOf(item):N0} of {folder.Count:N0})  ·  {detail}";
         window.ShowInfo(title, detail);
-    }
-
-    /// <summary>The monitor next to <paramref name="window"/>'s in <paramref name="direction"/>, if any.</summary>
-    private SaverWindow? NeighborWindow(SaverWindow window, NavDirection direction)
-    {
-        PixelRect from = window.MonitorBounds;
-        double fx = from.Left + from.Width / 2.0, fy = from.Top + from.Height / 2.0;
-        SaverWindow? best = null;
-        double bestDistance = double.MaxValue;
-        foreach (SaverWindow other in _windows)
-        {
-            if (other == window)
-                continue;
-            PixelRect to = other.MonitorBounds;
-            double tx = to.Left + to.Width / 2.0, ty = to.Top + to.Height / 2.0;
-            bool inDirection = direction switch
-            {
-                NavDirection.Left => to.Left + to.Width <= from.Left + 1,
-                NavDirection.Right => to.Left >= from.Left + from.Width - 1,
-                NavDirection.Up => to.Top + to.Height <= from.Top + 1,
-                _ => to.Top >= from.Top + from.Height - 1,
-            };
-            double distance = (tx - fx) * (tx - fx) + (ty - fy) * (ty - fy);
-            if (inDirection && distance < bestDistance)
-            {
-                bestDistance = distance;
-                best = other;
-            }
-        }
-        return best;
-    }
-
-    private void SelectAt(SaverWindow window, Point point)
-    {
-        List<TileBounds> tiles = VisibleTiles(window);
-        // Later tiles are drawn on top (the newest Polaroid print), so search from the end.
-        for (int i = tiles.Count - 1; i >= 0; i--)
-        {
-            if (tiles[i].Bounds.Contains(point))
-            {
-                if (!(SameItem(tiles[i].Tile.Item, _selected) && window == _selectedWindow))
-                    Select(window, tiles[i]);
-                return;
-            }
-        }
-    }
-
-    private void Select(SaverWindow window, TileBounds tile)
-    {
-        if (_selectedWindow is not null && _selectedWindow != window)
-        {
-            _selectedWindow.ShowSelection(null, false);
-            _selectedWindow.ShowInfo(null, null);
-        }
-        _selectedWindow = window;
-        _selected = tile.Tile.Item;
-        _selectedBounds = tile.Bounds;
-        ShowSelected();
-    }
-
-    private void ClearSelection()
-    {
-        _selectedWindow?.ShowSelection(null, false);
-        _selectedWindow?.ShowInfo(null, null);
-        _selectedWindow = null;
-        _selected = null;
-    }
-
-    /// <summary>Follows the selected tile as it moves; drops the selection when it leaves the screen.</summary>
-    private void UpdateSelection()
-    {
-        if (_selected is null || _selectedWindow is null || _viewers[_selectedWindow].IsOpen)
-            return;
-        TileBounds? tile = VisibleTiles(_selectedWindow).Cast<TileBounds?>().FirstOrDefault(t => SameItem(t!.Value.Tile.Item, _selected));
-        if (tile is null)
-        {
-            ClearSelection();
-            return;
-        }
-        if (tile.Value.Bounds != _selectedBounds)
-        {
-            _selectedBounds = tile.Value.Bounds;
-            ShowSelected();
-        }
-    }
-
-    private void ShowSelected()
-    {
-        if (_selected is null || _selectedWindow is null)
-            return;
-        bool favorite = _library.Marks.IsFavorite(_selected.Path);
-        _selectedWindow.ShowSelection(_selectedBounds, favorite);
-        (string title, string detail) = Describe(_selected, favorite);
-        _selectedWindow.ShowInfo(title, detail);
     }
 
     private (string Title, string Detail) Describe(MediaItem item, bool favorite)
@@ -473,23 +342,21 @@ internal sealed class InteractiveController : IDisposable
         };
         if (_places.Find(item) is { } place)
             title.Add(place);
+
+        bool sound = item.Kind == MediaKind.Video &&
+                     ((_videos.AudioTile is { } audio && MediaItem.SamePath(audio.Item, item))
+                      || _viewers.Values.Any(v => v.HasSound && MediaItem.SamePath(v.Item, item)));
         if (item.Kind == MediaKind.Video)
         {
             string length = item.DurationSeconds is { } seconds ? " " + FormatDuration(seconds) : string.Empty;
-            bool sound = _videos.AudioTile is { } audio && SameItem(audio.Item, item)
-                || _viewers.Values.Any(v => v.HasSound && SameItem(v.Item, item));
             title.Add($"Video{length}{(sound ? " · sound on" : "")}");
         }
         if (favorite)
             title.Add("★ Favorite");
 
-        string detail = item.Path;
-        if (item.Kind == MediaKind.Video)
-        {
-            bool sound = _videos.AudioTile is { } audio && SameItem(audio.Item, item)
-                || _viewers.Values.Any(v => v.HasSound && SameItem(v.Item, item));
-            detail = (sound ? "M to mute" : "M for sound") + "  ·  " + detail;
-        }
+        string detail = item.Kind == MediaKind.Video
+            ? (sound ? "M to mute" : "M for sound") + "  ·  " + item.Path
+            : item.Path;
         return (string.Join("  ·  ", title), detail);
     }
 
@@ -498,9 +365,6 @@ internal sealed class InteractiveController : IDisposable
         var t = TimeSpan.FromSeconds(seconds);
         return t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss", CultureInfo.InvariantCulture) : t.ToString(@"m\:ss", CultureInfo.InvariantCulture);
     }
-
-    private static bool SameItem(MediaItem? a, MediaItem? b) =>
-        a is not null && b is not null && string.Equals(a.Path, b.Path, StringComparison.OrdinalIgnoreCase);
 
     // ---------- Actions ----------
 
@@ -512,10 +376,10 @@ internal sealed class InteractiveController : IDisposable
             if (viewer.Item is { } item)
                 return (item, window);
         }
-        return _selected is not null && _selectedWindow is not null ? (_selected, _selectedWindow) : null;
+        return _selector.Selected is not null && _selector.SelectedWindow is not null
+            ? (_selector.Selected, _selector.SelectedWindow)
+            : null;
     }
-
-    private SaverWindow MessageWindow => _selectedWindow ?? _pointerWindow ?? _windows[0];
 
     private void ToggleFullScreen()
     {
@@ -523,12 +387,13 @@ internal sealed class InteractiveController : IDisposable
         {
             open.Close();
             // After browsing a folder the item may not be on screen; then the selection goes.
-            UpdateSelection();
-            ShowSelected();
+            _selector.Update(skipIfOpen: false);
+            if (_selector.Selected is not null && _selector.SelectedWindow is not null)
+                ShowSelected(_selector.SelectedWindow, _selector.Selected, _selector.SelectedBounds);
             UpdateHold();
             return;
         }
-        if (_selected is null)
+        if (_selector.Selected is null)
         {
             ToastOn(MessageWindow, "Select a photo first (arrow keys or mouse)");
             return;
@@ -538,30 +403,15 @@ internal sealed class InteractiveController : IDisposable
 
     private void OpenFullScreen()
     {
-        if (_selected is null || _selectedWindow is null)
+        if (_selector.Selected is not { } item || _selector.SelectedWindow is not { } window)
             return;
-        BitmapSource? placeholder = VisibleTiles(_selectedWindow)
-            .Where(t => SameItem(t.Tile.Item, _selected))
-            .Select(t => FindImage(t.Tile.Element))
-            .FirstOrDefault();
-        FullScreenViewer viewer = _viewers[_selectedWindow];
-        viewer.Show(_selected, placeholder);
-        if (_selected.Kind == MediaKind.Video)
+        BitmapSource? placeholder = TileSelector.FindSelectedImage(window, item);
+        FullScreenViewer viewer = _viewers[window];
+        viewer.Show(item, placeholder);
+        if (item.Kind == MediaKind.Video)
             SilenceAll(except: viewer); // a full-screen video starts with sound: the only one
-        ShowFullScreenInfo(_selectedWindow, _selected);
+        ShowFullScreenInfo(window, item);
         UpdateHold();
-    }
-
-    private static BitmapSource? FindImage(DependencyObject root)
-    {
-        if (root is Image { Source: BitmapSource source })
-            return source;
-        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
-        {
-            if (FindImage(VisualTreeHelper.GetChild(root, i)) is { } found)
-                return found;
-        }
-        return null;
     }
 
     private void ToggleSound()
@@ -579,7 +429,7 @@ internal sealed class InteractiveController : IDisposable
 
         FullScreenViewer viewer = _viewers[target.Window];
         bool on;
-        if (viewer.IsOpen && SameItem(viewer.Item, target.Item))
+        if (viewer.IsOpen && MediaItem.SamePath(viewer.Item, target.Item))
         {
             if (!viewer.HasSound)
                 SilenceAll(except: viewer);
@@ -610,7 +460,7 @@ internal sealed class InteractiveController : IDisposable
             if (viewer != except && viewer.HasSound)
                 viewer.ToggleSound();
         }
-        if (except is not null && _videos.AudioTile is { } tile)
+        if (_videos.AudioTile is { } tile)
             _videos.ToggleAudio(tile);
     }
 
@@ -646,12 +496,12 @@ internal sealed class InteractiveController : IDisposable
 
         _viewers[window].Close();
         _folder = null; // the folder list skips hidden items; rebuild it next time
-        Rect oldBounds = _selectedBounds;
-        bool wasSelected = SameItem(item, _selected);
+        Rect oldBounds = _selector.SelectedBounds;
+        bool wasSelected = MediaItem.SamePath(item, _selector.Selected);
         foreach (SaverWindow w in _windows)
             w.Host?.RemoveItem(item);
         if (wasSelected)
-            ClearSelection();
+            _selector.Clear();
 
         ToastOn(window, saved ? "Hidden — it won't be shown again (undo in Settings)" : "Couldn't save (see the log)");
         UpdateHold();
@@ -659,159 +509,28 @@ internal sealed class InteractiveController : IDisposable
         // Once it has faded out, select whatever is nearest where it was.
         if (wasSelected)
         {
+            _reselectTimer?.Stop();
             var later = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) };
+            _reselectTimer = later;
             later.Tick += (_, _) =>
             {
                 later.Stop();
-                if (!IsInteractive || _selected is not null)
+                if (_reselectTimer == later)
+                    _reselectTimer = null;
+                if (!IsInteractive || _selector.Selected is not null)
                     return;
-                List<TileBounds> tiles = VisibleTiles(window);
-                int nearest = SpatialNavigator.Nearest(tiles.Select(t => ToCell(t.Bounds)).ToList(),
-                    oldBounds.X + oldBounds.Width / 2, oldBounds.Y + oldBounds.Height / 2);
-                if (nearest >= 0)
-                    Select(window, tiles[nearest]);
+                _selector.SelectNearest(window, oldBounds.X + oldBounds.Width / 2, oldBounds.Y + oldBounds.Height / 2);
             };
             later.Start();
         }
     }
 
-    private void ToggleOnThisDay()
+    private void ApplyFilterResult((bool Changed, string Message) result)
     {
-        MediaPicker picker = _library.Picker;
-        bool on = !picker.OnThisDayOnly;
-        int count = picker.OnThisDayCount;
-        if (on && count == 0)
-        {
-            ToastAll("Nothing from around today's date in earlier years");
-            return;
-        }
-
-        picker.OnThisDayOnly = on;
-        Log.Info($"\"On this day\" only: {(on ? "on" : "off")}.");
-        ApplyFilterChange(on
-            ? $"On this day: {picker.EligibleCount:N0} photos and videos from around today's date in earlier years"
-            : picker.Location is { } location ? $"{location.Label}: {picker.EligibleCount:N0} photos and videos" : "Showing everything again");
-    }
-
-    /// <summary>
-    /// L: everything → near home → around each saved place → everything. Keeps N's "not" while stepping
-    /// through places.
-    /// </summary>
-    private void CycleLocation()
-    {
-        if (_locationCycle.Count == 0)
-        {
-            ToastAll("Set your home and favorite places in Screen Saver Settings › Places");
-            return;
-        }
-
-        MediaPicker picker = _library.Picker;
-        bool flipped = picker.Location?.IsFlipped == true && !_aroundHere;
-        LocationFilter? next = _aroundHere ? null : picker.Location;
-        var empty = new List<string>();
-        // Skip places with nothing to show (e.g. no photos with a location there).
-        for (int i = 0; i <= _locationCycle.Count; i++)
-        {
-            next = LocationFilter.Next(_locationCycle, next);
-            if (flipped && next is not null)
-                next = next.Flip();
-            picker.Location = next;
-            if (next is null || picker.EligibleCount > 0)
-                break;
-            empty.Add(next.Label);
-        }
-        _aroundHere = false;
-        Log.Info($"Location filter: {next?.Label ?? "everything"}.");
-
-        string message = next is null
-            ? "Showing photos from everywhere"
-            : $"{next.Label}: {picker.EligibleCount:N0} photos and videos";
-        if (empty.Count > 0)
-            message += $"  (nothing for {string.Join(", ", empty)})";
-        ApplyFilterChange(message);
-    }
-
-    /// <summary>N: flip the current place — near home ↔ away from home, around X ↔ not around X.</summary>
-    private void FlipLocation()
-    {
-        MediaPicker picker = _library.Picker;
-        LocationFilter? current = picker.Location;
-        LocationFilter? flipped = current?.Flip()
-            ?? (_locationCycle.Count > 0 && _locationCycle[0].Label == "Near home" ? _locationCycle[0].Flip() : null);
-        if (flipped is null)
-        {
-            ToastAll("Pick a place with L (or a photo's spot with G) first — then N shows everything but that");
-            return;
-        }
-
-        picker.Location = flipped;
-        if (picker.EligibleCount == 0)
-        {
-            picker.Location = current;
-            ToastAll($"Nothing to show for \"{flipped.Label}\"");
-            return;
-        }
-        Log.Info($"Location filter: {flipped.Label}.");
-        ApplyFilterChange($"{flipped.Label}: {picker.EligibleCount:N0} photos and videos  (N again to flip back)");
-    }
-
-    /// <summary>
-    /// G: only the cluster of items taken around where and when the selected one was (within 15 miles,
-    /// no gap over 1 hour); again (or with nothing selected) to go back.
-    /// </summary>
-    private void ToggleAroundHere()
-    {
-        MediaPicker picker = _library.Picker;
-        MediaItem? item = _viewers.Values.Select(v => v.Item).FirstOrDefault(i => i is not null) ?? _selected;
-        if (_aroundHere && (item is null || picker.Location?.Unflipped.Matches(item) == true))
-        {
-            picker.Location = null;
-            _aroundHere = false;
-            ApplyFilterChange("Showing photos from everywhere");
-            return;
-        }
-
-        if (item is null)
-        {
-            ToastOn(MessageWindow, "Select a photo first, then G shows photos from around where it was taken");
-            return;
-        }
-        if (item.Latitude is not { } lat || item.Longitude is not { } lon)
-        {
-            ToastOn(MessageWindow, "This one has no location saved in it");
-            return;
-        }
-
-        string name = _places.Find(item) ?? GeoText.FormatCoordinates(lat, lon);
-        LocationFilter? cluster = LocationFilter.Cluster(item, _library.AllItems, name);
-        if (cluster is null)
-            return;
-        picker.Location = cluster;
-        if (picker.EligibleCount == 0)
-        {
-            // Only the selected item itself, and it's hidden or filtered out: nothing else nearby then.
-            picker.Location = null;
-            _aroundHere = false;
-            ApplyFilterChange("No other photos from that place and time — showing everything");
-            return;
-        }
-        _aroundHere = true;
-        Log.Info($"Cluster filter: {cluster.Label} ({cluster.Members?.Count ?? 0} items).");
-        ApplyFilterChange($"{cluster.Label}: {picker.EligibleCount:N0} photos and videos  (G again for everything)");
-    }
-
-    /// <summary>
-    /// If the screensaver started with a location filter that has nothing in it, show everything
-    /// instead of an empty screen. Call once the library has loaded.
-    /// </summary>
-    public void DropEmptyLocationFilter()
-    {
-        MediaPicker picker = _library.Picker;
-        if (picker.Location is not { } location || picker.EligibleCount > 0)
-            return;
-        Log.Info($"Nothing to show for \"{location.Label}\"; showing everything.");
-        picker.Location = null;
-        ApplyFilterChange($"Nothing to show for \"{location.Label}\" — showing everything");
+        if (result.Changed)
+            ApplyFilterChange(result.Message);
+        else
+            ToastAll(result.Message);
     }
 
     /// <summary>D: Wall → Mosaic → Photo stacks → Time &amp; Place Moments on every screen (or just the one under the mouse).</summary>
@@ -819,8 +538,8 @@ internal sealed class InteractiveController : IDisposable
     {
         foreach (FullScreenViewer viewer in _viewers.Values)
             viewer.Close();
-        ClearSelection();
-        (IReadOnlyList<SaverWindow> changed, DisplayStyle style) = _nextStyle(_pointerWindow ?? _selectedWindow);
+        _selector.Clear();
+        (IReadOnlyList<SaverWindow> changed, DisplayStyle style) = _nextStyle(_pointerWindow ?? _selector.SelectedWindow);
         string name = style switch
         {
             DisplayStyle.Wall => "Collage wall",
@@ -840,7 +559,7 @@ internal sealed class InteractiveController : IDisposable
     {
         foreach (FullScreenViewer viewer in _viewers.Values)
             viewer.Close();
-        ClearSelection();
+        _selector.Clear();
         foreach (SaverWindow window in _windows)
             window.Host?.Reload();
         UpdateBadges();
@@ -851,100 +570,12 @@ internal sealed class InteractiveController : IDisposable
 
     private void UpdateBadges()
     {
-        string? badge = FilterDescription();
+        string? badge = _filters.Description();
         foreach (SaverWindow window in _windows)
             window.SetFilterBadge(badge);
     }
 
-    /// <summary>"On this day · Near home", or null when showing everything.</summary>
-    private string? FilterDescription()
-    {
-        MediaPicker picker = _library.Picker;
-        var parts = new List<string>();
-        if (picker.OnThisDayOnly)
-            parts.Add("On this day");
-        if (picker.Location is { } location)
-            parts.Add(location.Label);
-        return parts.Count == 0 ? null : string.Join("  ·  ", parts);
-    }
-
-    private void CycleKeepAwake()
-    {
-        _keepAwake.Next(DateTime.Now);
-        ApplyKeepAwake();
-        string message = _keepAwake.Until is { } until
-            ? $"Screen stays on for {Describe(_keepAwake.Duration)} (until {until.ToString("t", CultureInfo.CurrentCulture)}) — Q to change"
-            : "Keep screen on: off — Windows' usual timers apply";
-        Log.Info(message);
-        ToastAll(message);
-        RefreshStatus();
-    }
-
-    private static string Describe(TimeSpan duration) =>
-        duration.TotalHours >= 1
-            ? $"{duration.TotalHours:0.#} hour{(duration.TotalHours == 1 ? "" : "s")}"
-            : $"{duration.TotalMinutes:0} minutes";
-
-    /// <summary>About every 2 s (the tick is 150 ms).</summary>
-    private const int RestCheckTicks = 13;
-
-    private TimeSpan? _restTimeout;
-    private TimeSpan? _displayOffTimeout;
-    private DateTime _restTimeoutRead = DateTime.MinValue;
-    private bool _displayOffRequested;
-
-    /// <summary>The power plan's display-off time is up and nothing needs the display: turn the monitors off.</summary>
-    public event EventHandler? DisplayOffDue;
-
-    /// <summary>
-    /// Freezes the videos, full-screen ones too, once the user has been idle for the power plan's display-off (or sleep) time,
-    /// so the video player stops keeping the monitor on, then asks for the monitors to be turned off. Any
-    /// input brings the videos back (see <see cref="DisplayRest"/>).
-    /// </summary>
-    private void UpdateDisplayRest()
-    {
-        if (DateTime.UtcNow - _restTimeoutRead > TimeSpan.FromMinutes(1))
-        {
-            // Re-read now and then: the plan, or plugged in vs. battery, can change while running.
-            (TimeSpan? displayOff, TimeSpan? sleep) = NativeMethods.PowerTimeouts();
-            if (int.TryParse(Environment.GetEnvironmentVariable("FAMILYSCREENSAVER_DISPLAY_TIMEOUT_SECONDS"), out int testSeconds))
-                displayOff = TimeSpan.FromSeconds(testSeconds); // for testing without changing the power plan
-            _displayOffTimeout = displayOff;
-            _restTimeout = DisplayRest.Timeout(displayOff, sleep);
-            _restTimeoutRead = DateTime.UtcNow;
-        }
-
-        TimeSpan idle = NativeMethods.IdleTime();
-        bool keepAwake = _keepAwake.IsActive(DateTime.Now);
-        bool rest = DisplayRest.ShouldRest(idle, _restTimeout, keepAwake);
-        if (rest != _videos.IsResting)
-        {
-            _videos.Rest(rest);
-            foreach (FullScreenViewer viewer in _viewers.Values)
-                viewer.Rest(rest);
-            _displayOffRequested = false;
-            Log.Info(rest
-                ? $"Idle past the power plan's {_restTimeout:g} display timeout: videos frozen so the monitor can turn off."
-                : "Videos playing again.");
-            return; // the video player needs a moment to let go of the display; look again at the next check
-        }
-
-        // Once per idle stretch. If Windows doesn't do it, its own countdown still will.
-        if (rest && !_displayOffRequested
-            && DisplayRest.ShouldTurnDisplayOff(idle, _displayOffTimeout, keepAwake, NativeMethods.IsDisplayRequested()))
-        {
-            _displayOffRequested = true;
-            DisplayOffDue?.Invoke(this, EventArgs.Empty);
-        }
-    }
-
-    private void ApplyKeepAwake()
-    {
-        uint flags = _keepAwake.IsActive(DateTime.Now)
-            ? NativeMethods.ES_CONTINUOUS | NativeMethods.ES_DISPLAY_REQUIRED | NativeMethods.ES_SYSTEM_REQUIRED
-            : NativeMethods.ES_CONTINUOUS;
-        NativeMethods.SetThreadExecutionState(flags);
-    }
+    // ---------- Guide & calendar ----------
 
     /// <summary>? / F1: open the guide on the screen in use; while it's open, keys scroll or close it.</summary>
     private void ToggleHelp()
@@ -954,7 +585,7 @@ internal sealed class InteractiveController : IDisposable
             CloseGuide();
             return;
         }
-        _guideWindow = _pointerWindow ?? _selectedWindow ?? _windows[0];
+        _guideWindow = _pointerWindow ?? _selector.SelectedWindow ?? _windows[0];
         _guideWindow.SetGuideOpen(true);
         _input.KeyInterceptor = GuideKey;
         _input.WheelInterceptor = delta =>
@@ -1014,17 +645,12 @@ internal sealed class InteractiveController : IDisposable
                 viewer.Close();
             if (_videos.AudioTile is { } tile)
                 _videos.ToggleAudio(tile);
-            ClearSelection();
+            _selector.Clear();
         }
         _calendar.Toggle();
         UpdateHold();
     }
 
-    private static readonly TimeSpan VideoJump = TimeSpan.FromSeconds(10);
-
-    private FullScreenViewer? OpenVideoViewer => _viewers.Values.FirstOrDefault(v => v.IsOpen && v.HasVideo);
-
-    /// <summary>[ ] with a video full screen: back or ahead in the video. False if no video is full screen.</summary>
     private bool SeekFullScreenVideo(TimeSpan delta)
     {
         if (OpenVideoViewer is not { } viewer)
@@ -1034,7 +660,6 @@ internal sealed class InteractiveController : IDisposable
         return true;
     }
 
-    /// <summary>P: play or pause the full-screen video.</summary>
     private void PlayPause()
     {
         if (OpenVideoViewer is { } viewer)
@@ -1066,16 +691,14 @@ internal sealed class InteractiveController : IDisposable
     {
         if (_viewers[window].Item is { } item)
             ShowFullScreenInfo(window, item);
-        else
-        {
-            ShowSelected();
-        }
+        else if (_selector.Selected is not null && _selector.SelectedWindow is not null)
+            ShowSelected(_selector.SelectedWindow, _selector.Selected, _selector.SelectedBounds);
     }
 
     private void RefreshStatus()
     {
         MediaPicker picker = _library.Picker;
-        string status = $"{picker.EligibleCount:N0} photos and videos{(FilterDescription() is { } filter ? $" ({filter})" : "")}";
+        string status = $"{picker.EligibleCount:N0} photos and videos{(_filters.Description() is { } filter ? $" ({filter})" : "")}";
         int problems = _library.ScanUnreadableCount + _loader.FailedCount + _videos.FailedCount;
         if (problems > 0)
             status += $"  ·  {problems:N0} file{(problems == 1 ? "" : "s")} couldn't be shown this session (see the log in Settings)";
@@ -1085,16 +708,8 @@ internal sealed class InteractiveController : IDisposable
             ? null
             : string.Join(Environment.NewLine, missing.Select(f => $"⚠ Folder not available (unplugged or offline?): {f}"));
 
-        string onThisDay = picker.OnThisDayOnly ? "  — on" : $"  ({picker.OnThisDayCount:N0} items)";
-        string keepAwake = _keepAwake.Until is { } until
-            ? $"  — until {until.ToString("t", CultureInfo.CurrentCulture)}"
-            : "  — off";
-
-        LocationFilter? current = picker.Location;
-        string location = current is not null && !_aroundHere ? $"  — {current.Unflipped.Label}"
-            : _locationCycle.Count == 0 ? "  (set places in Settings)" : string.Empty;
-        string flip = current?.IsFlipped == true ? $"  — on ({current.Label})" : string.Empty;
-        string cluster = _aroundHere && current is not null ? $"  — {current.Unflipped.Label}" : string.Empty;
+        (string onThisDay, string location, string flip, string cluster) = _filters.StatusTexts();
+        string keepAwake = _power.StatusText;
 
         foreach (SaverWindow window in _windows)
             window.SetHelpStatus(status, warnings, onThisDay, location, flip, cluster, keepAwake);
@@ -1102,7 +717,7 @@ internal sealed class InteractiveController : IDisposable
 
     /// <summary>
     /// Don't time out of interactive mode while something is full screen, a video has sound, or the guide or
-    /// a calendar event is open. Windows' own display-off time still applies (see <see cref="UpdateDisplayRest"/>).
+    /// a calendar event is open. Windows' own display-off time still applies.
     /// </summary>
     private void UpdateHold() =>
         _input.HoldInteractive = _guideWindow is not null || _calendar.IsEventOpen || _videos.AudioTile is not null || _viewers.Values.Any(v => v.IsOpen);
@@ -1118,8 +733,10 @@ internal sealed class InteractiveController : IDisposable
     public void Dispose()
     {
         _timer.Stop();
+        _reselectTimer?.Stop();
+        _reselectTimer = null;
         foreach (FullScreenViewer viewer in _viewers.Values)
             viewer.Close();
-        NativeMethods.SetThreadExecutionState(NativeMethods.ES_CONTINUOUS);
+        _power.Dispose();
     }
 }
