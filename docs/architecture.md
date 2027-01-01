@@ -33,7 +33,7 @@ Input takes a separate path: `InputController` passes keys and mouse movement to
 
 ## Installing
 
-There is one program. Windows runs it as `C:\Windows\System32\FamilyScreensaver.scr`; under the name `FamilyScreensaverSetup.exe` it installs itself there. `SetupMode` asks the questions as the user, then starts itself again as administrator for the file changes only. A second copy, `C:\Program Files\FamilyScreensaver\Uninstall.exe`, backs the entry in Windows' Installed apps list.
+There is one program. Windows runs it as `C:\Windows\System32\FamilyScreensaver.scr`; under the name `FamilyScreensaverSetup.exe` it installs itself there. `SetupMode` asks the questions as the user, then starts itself again as administrator for the file changes only. Afterwards, still as the user, it checks for the HEIC and HEVC extensions (`Interop/CodecCheck`, `Core/Setup/CodecPlan`) by decoding a tiny built-in HEIC picture and asking Windows for an HEVC decoder. A second copy, `C:\Program Files\FamilyScreensaver\Uninstall.exe`, backs the entry in Windows' Installed apps list.
 
 ## Where user data lives
 

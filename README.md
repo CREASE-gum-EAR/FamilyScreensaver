@@ -32,7 +32,7 @@ The calendar events are made up. The photos are public domain or CC0, from [Wiki
 
 ## Install
 
-Requires 64-bit Windows 10 or 11. Nothing else needs installing.
+Requires 64-bit Windows 10 or 11. Nothing else needs installing, except that HEIC photos and HEVC (H.265) videos, which many phones make, need two Microsoft Store extensions: **HEIF Image Extension** (free) and **HEVC Video Extensions** (a small price). Setup checks for them and offers to open their Store pages if they're missing.
 
 1. Download `FamilyScreensaverSetup.exe` from this repository's **Releases** page and run it.
 2. Click **Yes** to install, then allow the change when Windows asks for administrator permission.

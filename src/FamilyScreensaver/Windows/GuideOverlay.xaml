@@ -161,7 +161,7 @@
 
                     <!-- ================= Installing ================= -->
                     <TextBlock Style="{StaticResource H2}" Text="Installing" />
-                    <TextBlock Style="{StaticResource P}" Text="Run FamilyScreensaverSetup.exe. It needs nothing else installed (no .NET or other downloads)." />
+                    <TextBlock Style="{StaticResource P}" Text="Run FamilyScreensaverSetup.exe. It needs no .NET or other downloads. If Windows can't show HEIC photos or play HEVC videos, setup offers to open the Microsoft Store page of the extension that's missing." />
                     <TextBlock Style="{StaticResource Li}" Text="1.  Click Yes to install, then allow the change when Windows asks for administrator permission." />
                     <TextBlock Style="{StaticResource Li}" Text="2.  Screen Saver Settings opens with FamilyScreensaver selected." />
                     <TextBlock Style="{StaticResource Li}" Text="3.  Click Settings… to choose your photo folders. The first start reads through the photos to learn their dates and places; with a large library this takes a while, and later starts are quick." />
@@ -171,7 +171,7 @@
                     <!-- ================= Tips ================= -->
                     <TextBlock Style="{StaticResource H2}" Text="Tips and troubleshooting" />
                     <TextBlock Style="{StaticResource Li}" Text="• A folder on a network drive or USB disk that isn't connected is listed when the screensaver starts and in the pause screen; its photos are skipped until it's back, then appear by themselves." />
-                    <TextBlock Style="{StaticResource Li}" Text="• Some videos (HEVC / H.265 from newer phones) need the HEVC Video Extensions from the Microsoft Store to play; until then they show as still frames or are skipped." />
+                    <TextBlock Style="{StaticResource Li}" Text="• Videos in HEVC (H.265), from newer phones, need the HEVC Video Extensions from the Microsoft Store; until then they show as still frames or are skipped. HEIC photos need those and the HEIF Image Extension. To check again, run setup again." />
                     <TextBlock Style="{StaticResource Li}" Text="• Photos with no date in them use the file's date, and photos without GPS have no place in their caption and are left out of place subsets." />
                     <TextBlock Style="{StaticResource Li}" Text="• The count of files that couldn't be shown appears under the shortcuts; the details are in Settings › About / Log." />
                     <TextBlock Style="{StaticResource Li}" Text="• Q keeps the screen on while you're watching; otherwise the monitors turn off at the time set in Windows, even during a full-screen video, and the screensaver closes." />

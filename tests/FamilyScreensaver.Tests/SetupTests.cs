@@ -34,6 +34,17 @@ public sealed class SetupTests : IDisposable
         Assert.Contains("new name", question);
     }
 
+    [Theory]
+    [InlineData(true, true, true, "")]
+    [InlineData(true, false, true, "")] // another HEIC decoder does the job
+    [InlineData(false, false, false, "HEIF HEVC")]
+    [InlineData(false, false, true, "HEIF")]
+    [InlineData(false, true, false, "HEVC")] // HEIC photos fail only for want of HEVC
+    [InlineData(false, true, true, "HEIF")] // installed but not working
+    [InlineData(true, false, false, "HEVC")]
+    public void MissingCodecs_AreTheOnesToInstall(bool heicWorks, bool heifInstalled, bool hevcWorks, string expected) =>
+        Assert.Equal(expected, string.Join(" ", CodecPlan.Missing(heicWorks, heifInstalled, hevcWorks).Select(c => c.Name[..4])));
+
     [Fact]
     public void Install_NewFile()
     {

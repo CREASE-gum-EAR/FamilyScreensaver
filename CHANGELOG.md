@@ -4,6 +4,10 @@ What changed in each version, newest first. Work that hasn't been released yet g
 
 ## Unreleased
 
+### Added
+
+- Setup checks that this PC can show HEIC photos and play HEVC videos, as many phones make. If not, it offers to open the Microsoft Store page of the Windows extension that's missing.
+
 ## 2027-01-01 Code Review Fixes & Cleanup
 
 ### Fixed
