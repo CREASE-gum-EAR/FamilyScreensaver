@@ -2,7 +2,7 @@
 
 A Windows screensaver that turns your own photos and videos into an animated collage. It runs offline, with no accounts and no tracking. The one exception is optional: if you add family calendars by their links, it goes online to fetch those calendars and nothing else. Your photo files are never changed, moved or deleted.
 
-![The collage wall: two rows of photos, each captioned with its date and place](docs/images/wall.jpg)
+![The collage wall: three rows of photos with their dates and places, and a clock card among them](docs/images/wall.jpg)
 
 ## Features
 
@@ -19,15 +19,19 @@ A Windows screensaver that turns your own photos and videos into an animated col
 
 | Mosaic | Photo stacks |
 |---|---|
-| [![Mosaic: a grid of landscape and portrait photos](docs/images/mosaic.jpg)](docs/images/mosaic.jpg) | [![Photo stacks: overlapping photos dropped on a dark background](docs/images/photo-stacks.jpg)](docs/images/photo-stacks.jpg) |
+| [![Mosaic: a grid of landscape and portrait photos, with the clock card](docs/images/mosaic.jpg)](docs/images/mosaic.jpg) | [![Photo stacks: overlapping photos that cover the screen](docs/images/photo-stacks.jpg)](docs/images/photo-stacks.jpg) |
 
-| Time & Place Moments | Controls, while paused |
+| Time & Place Moments | Splitting Cascade Time & Place Moments |
 |---|---|
-| [![Time & Place Moments: five photos from one afternoon, titled with the place, date and time](docs/images/moments.jpg)](docs/images/moments.jpg) | [![The paused collage with the keyboard shortcuts listed and one photo selected](docs/images/controls.jpg)](docs/images/controls.jpg) |
+| [![Time & Place Moments: photos from one afternoon, with a card for the place, date and time](docs/images/moments.jpg)](docs/images/moments.jpg) | [![Splitting Cascade: photos from one outing, in large and small tiles, with a card for the place, date and time](docs/images/cascade-moments.jpg)](docs/images/cascade-moments.jpg) |
+
+| Splitting Cascade Random | Controls, while paused |
+|---|---|
+| [![Splitting Cascade: photos partway through splitting into smaller ones](docs/images/cascade-random.jpg)](docs/images/cascade-random.jpg) | [![The paused collage with the keyboard shortcuts listed and one photo selected](docs/images/controls.jpg)](docs/images/controls.jpg) |
 
 **Family calendar and agenda**
 
-![Four weeks of color-coded events, with the agenda on the right](docs/images/calendar.jpg)
+![Four weeks of color-coded events, with the time and the agenda on the right](docs/images/calendar.jpg)
 
 The calendar events are made up. The photos are public domain or CC0, from [Wikimedia Commons](THIRD-PARTY-NOTICES.md#photos-in-the-screenshots).
 
