@@ -6,9 +6,10 @@ A Windows screensaver that turns your own photos and videos into an animated col
 
 ## Features
 
-- **Four display styles:** a scrolling collage wall, a shifting mosaic, photo stacks, and *Time & Place Moments*, which shows one outing at a time with where and when it happened.
+- **Six display styles:** a scrolling collage wall, a shifting mosaic, photo stacks, *Time & Place Moments*, which shows one outing at a time with where and when it happened, and two *Splitting Cascades*, where photos keep splitting into more (from anywhere, or from one outing). They take turns every 5 minutes; choose which ones, and how often, in Settings.
 - **Videos play inside the collage**, silently. Open one full screen to watch it with sound.
 - **Interactive:** pause, browse, favorite or hide photos without leaving the screensaver.
+- **A clock card** among the photos shows the current time and date, or can be turned off.
 - **Captions** with the date and the nearest town, worked out offline from each photo's GPS.
 - **Subsets:** "On this day", near home, around a saved place, or everything except a place.
 - **Family calendar and agenda** that come up between the photos, from your Google, Outlook or iCloud calendar links or .ics files.

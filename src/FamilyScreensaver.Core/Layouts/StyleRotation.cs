@@ -2,36 +2,32 @@ using FamilyScreensaver.Core.Settings;
 
 namespace FamilyScreensaver.Core.Layouts;
 
-/// <summary>Which concrete style each monitor shows, for fixed styles and for Rotate.</summary>
+/// <summary>Which style each monitor shows, from the styles chosen in Settings.</summary>
 public static class StyleRotation
 {
-    /// <summary>The order Rotate cycles through.</summary>
-    public static readonly IReadOnlyList<DisplayStyle> Cycle = new[] { DisplayStyle.Wall, DisplayStyle.Mosaic, DisplayStyle.Polaroid, DisplayStyle.Moments };
+    /// <summary>Every style, in the order Settings lists them, rotation goes through them and D steps through them.</summary>
+    public static readonly IReadOnlyList<DisplayStyle> Cycle = new[] { DisplayStyle.Wall, DisplayStyle.Mosaic, DisplayStyle.Polaroid, DisplayStyle.Moments, DisplayStyle.CascadeRandom, DisplayStyle.CascadeMoments };
 
     /// <summary>
-    /// The style for <paramref name="monitorIndex"/> after <paramref name="step"/> rotations. With Rotate
-    /// and <see cref="MultiMonitorMode.Independent"/>, monitors start at different points in the cycle so
-    /// neighbouring screens differ; with <see cref="MultiMonitorMode.SameStyle"/> they match.
-    /// Fixed styles ignore the step.
+    /// The style <paramref name="monitorIndex"/> starts with. With <see cref="MultiMonitorMode.Independent"/>,
+    /// monitors start at different points in <paramref name="chosen"/>, so neighbouring screens differ if
+    /// there's more than one.
     /// </summary>
-    public static DisplayStyle StyleFor(DisplayStyle setting, MultiMonitorMode mode, int monitorIndex, int step)
-    {
-        if (setting != DisplayStyle.Rotate)
-            return setting;
+    public static DisplayStyle First(IReadOnlyList<DisplayStyle> chosen, MultiMonitorMode mode, int monitorIndex) =>
+        chosen.Count == 0 ? Cycle[0] : chosen[mode == MultiMonitorMode.Independent ? monitorIndex % chosen.Count : 0];
 
-        int offset = mode == MultiMonitorMode.Independent ? monitorIndex : 0;
-        int index = ((offset + step) % Cycle.Count + Cycle.Count) % Cycle.Count;
-        return Cycle[index];
-    }
-
-    /// <summary>The style after <paramref name="current"/> in <see cref="Cycle"/> (D key and Rotate); anything else → Wall.</summary>
-    public static DisplayStyle Next(DisplayStyle current)
+    /// <summary>
+    /// The style after <paramref name="current"/> (D key and rotation): the next of the <paramref name="chosen"/>
+    /// ones, or of all of them if only one is chosen, so D always does something.
+    /// </summary>
+    public static DisplayStyle Next(DisplayStyle current, IReadOnlyList<DisplayStyle> chosen)
     {
-        for (int i = 0; i < Cycle.Count; i++)
+        IReadOnlyList<DisplayStyle> styles = chosen.Count > 1 ? chosen : Cycle;
+        for (int i = 0; i < styles.Count; i++)
         {
-            if (Cycle[i] == current)
-                return Cycle[(i + 1) % Cycle.Count];
+            if (styles[i] == current)
+                return styles[(i + 1) % styles.Count];
         }
-        return Cycle[0];
+        return styles[0];
     }
 }

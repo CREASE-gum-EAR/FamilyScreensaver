@@ -54,6 +54,19 @@ public class MosaicGridTests
     }
 
     [Fact]
+    public void Cells_AlwaysIncludeALandscapeOne_ForTheClock()
+    {
+        for (int rows = 1; rows <= 6; rows++)
+        {
+            for (int seed = 0; seed < 20; seed++)
+            {
+                Assert.Contains(MosaicGrid.Cells(1080, 1920, 6, rows, new Random(seed)), c => !c.IsPortrait);
+                Assert.Contains(MosaicGrid.Cells(1920, 1080, 6, rows, new Random(seed)), c => !c.IsPortrait);
+            }
+        }
+    }
+
+    [Fact]
     public void Cells_IncludePortraits_ShapedLikePortraitPhotos()
     {
         IReadOnlyList<CellRect> cells = MosaicGrid.Cells(1920, 1080, 6, 3, new Random(3));

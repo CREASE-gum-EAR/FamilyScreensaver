@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -6,7 +5,6 @@ using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using FamilyScreensaver.Core.Diagnostics;
-using FamilyScreensaver.Core.Geo;
 using FamilyScreensaver.Core.Layouts;
 using FamilyScreensaver.Core.Media;
 using FamilyScreensaver.Media;
@@ -16,14 +14,14 @@ namespace FamilyScreensaver.Layouts;
 /// <summary>
 /// "Time &amp; Place Moments": takes the next photo or video the picker offers, gathers the moment it
 /// belongs to (taken within 15 miles of it with no gap over 1 hour — the G key's cluster), and fills the
-/// screen with that moment, titled with where and when. After <c>MomentSeconds</c> it fades to the moment
-/// around the next pick. [ and ] step back and forward through moments.
+/// screen with that moment. Text cards sit among the photos: where and when it was in the shortest row, the time
+/// now (if <c>ShowClock</c> is on) last. After <c>MomentSeconds</c> it fades to the moment around the next pick. [ and ]
+/// step back and forward through moments.
 /// </summary>
 internal sealed class MomentsLayout : ILayoutEngine
 {
     private static readonly Duration FadeDuration = new(TimeSpan.FromSeconds(1.6));
     private static readonly TimeSpan RetryInterval = TimeSpan.FromSeconds(1);
-    private const int SeedTries = 8;
     private const int SmallMoment = 3;   // fewer than this: try another seed first
     private const int HistoryLength = 30;
 
@@ -117,7 +115,7 @@ internal sealed class MomentsLayout : ILayoutEngine
             }
             else
             {
-                items = PickMoment();
+                items = Moments.Pick(_services.Picker, Moments.MaxTiles(_services.Settings.Rows), SmallMoment, _random);
                 index = -1;
             }
 
@@ -183,42 +181,6 @@ internal sealed class MomentsLayout : ILayoutEngine
         return items;
     }
 
-    /// <summary>
-    /// A seed from the picker and its moment, sampled down to what fits. Prefers a moment not shown recently
-    /// (here or on another screen), then one of at least <see cref="SmallMoment"/> photos, then the biggest.
-    /// Only the sampled photos are claimed.
-    /// </summary>
-    private List<MediaItem>? PickMoment()
-    {
-        MediaPicker picker = _services!.Picker;
-        var seeds = new List<MediaItem>();   // PickNext claimed each; all but the chosen one go back
-        (MediaItem Seed, List<MediaItem> Items, (bool, bool, int) Rank)? best = null;
-        for (int attempt = 0; attempt < SeedTries; attempt++)
-        {
-            if (picker.PickNext() is not { } seed)
-                break;
-            seeds.Add(seed);
-            bool fresh = !picker.InRecentMoment(seed);
-            List<MediaItem> moment = picker.MomentAround(seed);
-            var rank = (fresh, moment.Count >= SmallMoment, moment.Count);
-            if (best is null || rank.CompareTo(best.Value.Rank) > 0)
-                best = (seed, moment, rank);
-            if (fresh && moment.Count >= SmallMoment)
-                break;
-        }
-        if (best is not { } chosen)
-        {
-            ReleaseAll(seeds);
-            return null;
-        }
-        ReleaseAll(seeds.Where(s => !ReferenceEquals(s, chosen.Seed)));
-
-        List<MediaItem> sample = Moments.Sample(chosen.Items, chosen.Seed, Moments.MaxTiles(_services.Settings.Rows), _random);
-        picker.Claim(sample);
-        picker.NoteMoment(chosen.Items);
-        return sample;
-    }
-
     private void ReleaseAll(IEnumerable<MediaItem> items)
     {
         foreach (MediaItem item in items)
@@ -226,16 +188,14 @@ internal sealed class MomentsLayout : ILayoutEngine
     }
 
     private double Gap => 8 * _scale;
-    private double Margin => 24 * _scale;
-    private double TitleBand => 108 * _scale;
 
     /// <summary>Decodes the moment's pictures and builds its layer (not yet on screen). Null if none could be shown.</summary>
     private async Task<Moment?> BuildAsync(List<MediaItem> items)
     {
         LayoutServices services = _services!;
-        double areaWidth = _size.Width - Margin * 2;
-        double areaHeight = _size.Height - Margin - TitleBand;
-        IReadOnlyList<TileRect> rects = Moments.Arrange(items.Select(i => i.AspectRatio ?? 1.5).ToList(), areaWidth, areaHeight, Gap);
+        (TileRect placeRect, IReadOnlyList<TileRect> rects, TileRect clockRect) = Moments.ArrangeWithCards(
+            items.Select(i => i.AspectRatio ?? 1.5).ToList(), _size.Width - Gap * 2, _size.Height - Gap * 2, Gap,
+            lastCard: services.Settings.ShowClock);
 
         DpiScale dpi = VisualTreeHelper.GetDpi(_canvas!);
         CancellationToken token = _cancellation.Token;
@@ -255,16 +215,25 @@ internal sealed class MomentsLayout : ILayoutEngine
             }
             TileRect r = rects[i];
             Grid host = TileVisual.Create(image, r.Width, r.Height);
-            Canvas.SetLeft(host, Margin + r.X);
-            Canvas.SetTop(host, Margin + r.Y);
-            layer.Children.Add(host);
+            Add(layer, host, r);
             tiles.Add(new Tile(items[i], host, host));
         }
         if (tiles.Count == 0)
             return null;
 
-        layer.Children.Add(BuildTitle(tiles.Select(t => t.Item).ToList()));
+        List<MediaItem> shown = tiles.Select(t => t.Item).ToList();
+        string? place = shown.Select(i => services.Places.Find(i)).FirstOrDefault(p => !string.IsNullOrEmpty(p));
+        Add(layer, TextCards.Place(place, shown, placeRect.Width, placeRect.Height, services), placeRect);
+        if (services.Settings.ShowClock)
+            Add(layer, TextCards.Clock(clockRect.Width, clockRect.Height, services), clockRect);
         return new Moment(layer, tiles);
+    }
+
+    private void Add(Canvas layer, FrameworkElement element, TileRect rect)
+    {
+        Canvas.SetLeft(element, Gap + rect.X);
+        Canvas.SetTop(element, Gap + rect.Y);
+        layer.Children.Add(element);
     }
 
     /// <summary>Fades the new moment in over the old one, then lets the old one go.</summary>
@@ -311,55 +280,6 @@ internal sealed class MomentsLayout : ILayoutEngine
             tile.Video = null;
             _services?.Picker.Release(tile.Item);
         }
-    }
-
-    /// <summary>"Asheville, NC" over "Saturday, June 14, 2014 · 2:10 – 4:45 PM", centered at the bottom.</summary>
-    private FrameworkElement BuildTitle(List<MediaItem> items)
-    {
-        LayoutServices services = _services!;
-        double scale = _scale * services.CaptionScale;
-        FontFamily font = Captions.FontFor(services.Settings.CaptionFont) ?? Captions.DefaultFont;
-        string? place = items.Select(i => services.Places.Find(i)).FirstOrDefault(p => !string.IsNullOrEmpty(p));
-
-        var panel = new StackPanel { Width = _size.Width, IsHitTestVisible = false };
-        if (place is not null)
-        {
-            panel.Children.Add(new TextBlock
-            {
-                Text = place,
-                FontFamily = font,
-                FontSize = 38 * scale,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = Brushes.White,
-                HorizontalAlignment = HorizontalAlignment.Center,
-            });
-        }
-        panel.Children.Add(new TextBlock
-        {
-            Text = WhenText(items),
-            FontFamily = font,
-            FontSize = (place is null ? 38 : 23) * scale,
-            FontWeight = place is null ? FontWeights.SemiBold : FontWeights.Normal,
-            Foreground = place is null ? Brushes.White : SoftWhite,
-            HorizontalAlignment = HorizontalAlignment.Center,
-        });
-        panel.Loaded += (_, _) => Canvas.SetTop(panel, _size.Height - TitleBand / 2 - panel.ActualHeight / 2 - 4 * _scale);
-        Canvas.SetLeft(panel, 0);
-        Canvas.SetTop(panel, _size.Height - TitleBand);
-        return panel;
-    }
-
-    private static string WhenText(List<MediaItem> items)
-    {
-        DateTime first = items.Min(i => i.Taken), last = items.Max(i => i.Taken);
-        CultureInfo c = CultureInfo.CurrentCulture;
-        if (first.Date != last.Date)
-            return LocationFilter.DateRange(first, last);
-        string day = first.ToString("dddd, MMMM d, yyyy", c);
-        if (!items.Any(i => i.TakenFromMetadata))
-            return day;
-        string from = first.ToString("t", c), to = last.ToString("t", c);
-        return from == to ? $"{day}  ·  {from}" : $"{day}  ·  {from} – {to}";
     }
 
     public IReadOnlyList<SelectableTile> GetSelectableTiles() =>
@@ -409,7 +329,6 @@ internal sealed class MomentsLayout : ILayoutEngine
     }
 
     private static readonly Brush Backdrop = WpfHelpers.Freeze(new SolidColorBrush(Color.FromRgb(0x0C, 0x0C, 0x0E)));
-    private static readonly Brush SoftWhite = WpfHelpers.Freeze(new SolidColorBrush(Color.FromArgb(0xD8, 0xFF, 0xFF, 0xFF)));
 
     private sealed record Moment(Canvas Layer, List<Tile> Tiles);
 

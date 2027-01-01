@@ -10,6 +10,7 @@ public sealed class CollageWallModel
     public const double MinAspect = 0.5, MaxAspect = 2.4;
 
     private readonly double[] _tails;
+    private double _nextCard;
 
     /// <param name="rows">Number of lanes (the Rows setting), whatever the screen's resolution.</param>
     public CollageWallModel(double viewportWidth, double viewportHeight, double gap, int rows, Random? random = null)
@@ -25,6 +26,7 @@ public sealed class CollageWallModel
         _tails = new double[LaneCount];
         for (int i = 0; i < LaneCount; i++)
             _tails[i] = -random.NextDouble() * LaneHeight * 0.8;
+        _nextCard = ViewportWidth * 0.5;
     }
 
     public double ViewportWidth { get; }
@@ -78,6 +80,20 @@ public sealed class CollageWallModel
         return x;
     }
 
+    /// <summary>True if the clock card, rather than a photo, should go next in this lane.</summary>
+    public bool CardDue(int lane) => _tails[lane] >= _nextCard;
+
+    /// <summary>
+    /// <see cref="Place"/> for the clock card. The next one is due a screen further on, so it only starts to
+    /// scroll in once this one has scrolled off: there are never two.
+    /// </summary>
+    public double PlaceCard(int lane, double width)
+    {
+        double x = Place(lane, width);
+        _nextCard = x + width + ViewportWidth;
+        return x;
+    }
+
     public void Advance(double distance) => Offset += distance;
 
     /// <summary>True once a tile has scrolled fully off the left edge.</summary>
@@ -93,6 +109,7 @@ public sealed class CollageWallModel
     public void Rebase(double amount)
     {
         Offset -= amount;
+        _nextCard -= amount;
         for (int i = 0; i < _tails.Length; i++)
             _tails[i] -= amount;
     }

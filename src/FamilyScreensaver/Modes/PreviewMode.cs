@@ -45,6 +45,7 @@ internal sealed class PreviewMode : IDisposable
 
         AppSettings settings = new SettingsStore(AppPaths.SettingsFile).Load().Clone();
         settings.ShowCaptions = false;     // unreadable at this size
+        settings.ShowClock = false;        // the preview shows only photos
         settings.MaxConcurrentVideos = 0;  // never play video in the preview
         _library = new MediaLibrary(settings);
         _library.Picker.PhotosOnly = true;
@@ -89,7 +90,7 @@ internal sealed class PreviewMode : IDisposable
         if (!NativeMethods.SetProp(parent, NewestPreviewProperty, Environment.ProcessId))
             Log.Info("Could not mark the preview window; an older preview may keep running until its window closes.");
 
-        DisplayStyle style = StyleRotation.StyleFor(settings.DisplayStyle, settings.MultiMonitorMode, 0, 0);
+        DisplayStyle style = StyleRotation.First(settings.DisplayStyles, settings.MultiMonitorMode, 0);
         root.Dispatcher.BeginInvoke(() =>
         {
             root.UpdateLayout();

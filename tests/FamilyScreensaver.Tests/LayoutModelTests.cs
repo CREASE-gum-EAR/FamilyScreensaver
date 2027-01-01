@@ -109,6 +109,49 @@ public class CollageWallModelTests
     }
 }
 
+public class CollageWallClockTests
+{
+    [Theory]
+    [InlineData(1920, 1080, 2)]
+    [InlineData(1920, 1080, 3)]
+    [InlineData(1920, 1080, 6)]
+    public void Clock_ComesBackSoonAfterItLeaves_AndNeverTwice(double width, double height, int rows)
+    {
+        var random = new Random(3);
+        var m = new CollageWallModel(width, height, gap: 6, rows, new Random(7));
+        var clocks = new List<(double X, double Width)>();
+        void Fill()
+        {
+            for (int lane; (lane = m.LaneNeedingTile(m.LaneHeight * 2)) >= 0;)
+            {
+                if (m.CardDue(lane))
+                    clocks.Add((m.PlaceCard(lane, m.TileWidth(0.72)), m.TileWidth(0.72)));
+                else
+                    m.Place(lane, m.TileWidth(0.6 + random.NextDouble() * 1.4));
+            }
+        }
+
+        int none = 0, several = 0;
+        const int Steps = 20_000;
+        for (int i = 0; i < Steps; i++)
+        {
+            Fill();
+            int visible = clocks.Count(c => m.IsVisible(c.X, c.Width));
+            none += visible == 0 ? 1 : 0;
+            several += visible > 1 ? 1 : 0;
+            m.Advance(5);
+            if (m.Offset > 10_000) // long runs shift the coordinates; clocks must keep coming
+            {
+                double amount = m.Offset;
+                m.Rebase(amount);
+                clocks = clocks.Select(c => (c.X - amount, c.Width)).ToList();
+            }
+        }
+        Assert.Equal(0, several);
+        Assert.InRange(none, 0, Steps / 5);
+    }
+}
+
 public class StackPlacementTests
 {
     [Fact]
@@ -143,6 +186,41 @@ public class StackPlacementTests
         Assert.True(total / 100 > 800, $"average distance {total / 100:0}");
     }
 
+    [Theory]
+    [InlineData(1920, 1080, 2)]
+    [InlineData(1920, 1080, 3)]
+    [InlineData(1920, 1080, 6)]
+    [InlineData(1080, 1920, 3)]
+    public void Pile_CoversNearlyAllOfTheBackground(double width, double height, int rows)
+    {
+        var random = new Random(5);
+        double[] shapes = { 1.5, 1.5, 0.75, 1.78, 1.33, 0.56 };
+        double photoHeight = StackPlacement.PhotoHeight(height, rows);
+        (double typicalWidth, double typicalHeight) = StackPlacement.PhotoSize(1.5, photoHeight, width);
+        int max = StackPlacement.MaxPile(width, height, typicalWidth, typicalHeight);
+        var pile = new List<StackPhoto>();
+        var recent = new List<(double, double)>();
+        double total = 0, worst = 0;
+        for (int i = 0; i < max + 100; i++)
+        {
+            if (pile.Count >= max)
+                pile.RemoveAt(StackPlacement.ChooseRemoval(width, height, pile));
+            (double w, double h) = StackPlacement.PhotoSize(shapes[random.Next(shapes.Length)], photoHeight, width);
+            StackDrop d = StackPlacement.Choose(width, height, w, h, recent, random, pile);
+            pile.Add(new StackPhoto(d.CenterX, d.CenterY, w, h, d.Angle));
+            recent.Add((d.CenterX, d.CenterY));
+            if (recent.Count > 6)
+                recent.RemoveAt(0);
+            if (i >= max)
+            {
+                double bare = StackPlacement.BareShare(width, height, pile);
+                total += bare;
+                worst = Math.Max(worst, bare);
+            }
+        }
+        Assert.True(total / 100 < 0.03 && worst < 0.06, $"{max} photos: background shows on {total / 100:P1} on average, {worst:P1} at worst");
+    }
+
     [Fact]
     public void PhotoLargerThanScreen_IsCentered()
     {
@@ -152,7 +230,7 @@ public class StackPlacementTests
     }
 
     [Theory]
-    [InlineData(1920, 1080, 400, 460, 18)]
+    [InlineData(1920, 1080, 400, 460, 28)]
     [InlineData(300, 200, 400, 460, 4)]
     public void MaxPile_ScalesWithScreen(double w, double h, double cw, double ch, int expected)
     {
@@ -190,49 +268,42 @@ public class StackPlacementTests
 
 public class StyleRotationTests
 {
-    [Theory]
-    [InlineData(DisplayStyle.Wall, DisplayStyle.Mosaic)]
-    [InlineData(DisplayStyle.Mosaic, DisplayStyle.Polaroid)]
-    [InlineData(DisplayStyle.Polaroid, DisplayStyle.Moments)]
-    [InlineData(DisplayStyle.Moments, DisplayStyle.Wall)]
-    [InlineData(DisplayStyle.Rotate, DisplayStyle.Wall)]
-    public void Next_StepsThroughTheCycle(DisplayStyle current, DisplayStyle expected)
-    {
-        Assert.Equal(expected, StyleRotation.Next(current));
-    }
+    private static readonly DisplayStyle[] Three = { DisplayStyle.Wall, DisplayStyle.Polaroid, DisplayStyle.CascadeRandom };
 
-    [Theory]
-    [InlineData(DisplayStyle.Wall)]
-    [InlineData(DisplayStyle.Mosaic)]
-    [InlineData(DisplayStyle.Polaroid)]
-    [InlineData(DisplayStyle.Moments)]
-    public void FixedStyle_IsUsedEverywhere(DisplayStyle style)
+    [Fact]
+    public void Next_StepsThroughTheChosenStyles()
     {
-        for (int monitor = 0; monitor < 3; monitor++)
-            for (int step = 0; step < 4; step++)
-                Assert.Equal(style, StyleRotation.StyleFor(style, MultiMonitorMode.Independent, monitor, step));
+        Assert.Equal(DisplayStyle.Polaroid, StyleRotation.Next(DisplayStyle.Wall, Three));
+        Assert.Equal(DisplayStyle.CascadeRandom, StyleRotation.Next(DisplayStyle.Polaroid, Three));
+        Assert.Equal(DisplayStyle.Wall, StyleRotation.Next(DisplayStyle.CascadeRandom, Three));
+        Assert.Equal(DisplayStyle.Wall, StyleRotation.Next(DisplayStyle.Mosaic, Three)); // not one of them
     }
 
     [Fact]
-    public void Rotate_SameStyle_AllMonitorsMatchAndCycle()
+    public void Next_WithOneChosen_StepsThroughAllOfThem()
     {
-        DisplayStyle[] expected = { DisplayStyle.Wall, DisplayStyle.Mosaic, DisplayStyle.Polaroid, DisplayStyle.Moments, DisplayStyle.Wall };
-        for (int step = 0; step < expected.Length; step++)
-        {
-            Assert.Equal(expected[step], StyleRotation.StyleFor(DisplayStyle.Rotate, MultiMonitorMode.SameStyle, 0, step));
-            Assert.Equal(expected[step], StyleRotation.StyleFor(DisplayStyle.Rotate, MultiMonitorMode.SameStyle, 1, step));
-        }
+        DisplayStyle style = DisplayStyle.Mosaic;
+        var seen = new List<DisplayStyle>();
+        for (int i = 0; i < StyleRotation.Cycle.Count; i++)
+            seen.Add(style = StyleRotation.Next(style, new[] { DisplayStyle.Mosaic }));
+        Assert.Equal(DisplayStyle.Mosaic, style);
+        Assert.Equal(StyleRotation.Cycle.Order(), seen.Order());
     }
 
     [Fact]
-    public void Rotate_Independent_NeighbouringMonitorsDiffer()
+    public void Cycle_HasEveryStyleButRotate()
     {
-        for (int step = 0; step < 6; step++)
+        Assert.Equal(Enum.GetValues<DisplayStyle>().Where(s => s != DisplayStyle.Rotate).Order(), StyleRotation.Cycle.Order());
+    }
+
+    [Fact]
+    public void First_MatchesOnEveryMonitor_UnlessTheyreIndependent()
+    {
+        for (int monitor = 0; monitor < 4; monitor++)
         {
-            DisplayStyle a = StyleRotation.StyleFor(DisplayStyle.Rotate, MultiMonitorMode.Independent, 0, step);
-            DisplayStyle b = StyleRotation.StyleFor(DisplayStyle.Rotate, MultiMonitorMode.Independent, 1, step);
-            Assert.NotEqual(a, b);
-            Assert.NotEqual(DisplayStyle.Rotate, a);
+            Assert.Equal(DisplayStyle.Wall, StyleRotation.First(Three, MultiMonitorMode.SameStyle, monitor));
+            Assert.Equal(Three[monitor % 3], StyleRotation.First(Three, MultiMonitorMode.Independent, monitor));
+            Assert.Equal(DisplayStyle.Moments, StyleRotation.First(new[] { DisplayStyle.Moments }, MultiMonitorMode.Independent, monitor));
         }
     }
 }

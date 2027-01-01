@@ -1,4 +1,5 @@
-﻿using FamilyScreensaver.Core.Settings;
+﻿using FamilyScreensaver.Core.Layouts;
+using FamilyScreensaver.Core.Settings;
 
 namespace FamilyScreensaver.Tests;
 
@@ -40,7 +41,7 @@ public sealed class SettingsStoreTests : IDisposable
         {
             Folders = new List<string> { @"C:\Family", @"E:\Videos" },
             IncludeVideos = false,
-            DisplayStyle = DisplayStyle.Polaroid,
+            DisplayStyles = new() { DisplayStyle.Moments, DisplayStyle.Polaroid, DisplayStyle.Moments },
             ScrollSpeed = 8,
             MultiMonitorMode = MultiMonitorMode.SameStyle,
             InteractiveTimeoutSeconds = 20,
@@ -50,7 +51,7 @@ public sealed class SettingsStoreTests : IDisposable
         AppSettings loaded = store.Load();
         Assert.Equal(saved.Folders, loaded.Folders);
         Assert.False(loaded.IncludeVideos);
-        Assert.Equal(DisplayStyle.Polaroid, loaded.DisplayStyle);
+        Assert.Equal(new[] { DisplayStyle.Polaroid, DisplayStyle.Moments }, loaded.DisplayStyles);
         Assert.Equal(8, loaded.ScrollSpeed);
         Assert.Equal(MultiMonitorMode.SameStyle, loaded.MultiMonitorMode);
         Assert.Equal(20, loaded.InteractiveTimeoutSeconds);
@@ -60,9 +61,10 @@ public sealed class SettingsStoreTests : IDisposable
     [Fact]
     public void Save_WritesEnumsAsNames()
     {
-        new SettingsStore(_path).Save(new AppSettings { DisplayStyle = DisplayStyle.Mosaic });
+        new SettingsStore(_path).Save(new AppSettings { DisplayStyles = new() { DisplayStyle.Mosaic } });
         string json = File.ReadAllText(_path);
         Assert.Contains("\"Mosaic\"", json);
+        Assert.DoesNotContain("\"DisplayStyle\"", json); // the old setting isn't written
     }
 
     [Fact]
@@ -90,9 +92,20 @@ public sealed class SettingsStoreTests : IDisposable
 
         AppSettings s = new SettingsStore(_path).Load();
         Assert.Equal(9, s.ScrollSpeed);
-        Assert.Equal(DisplayStyle.Rotate, s.DisplayStyle);
+        Assert.Equal(StyleRotation.Cycle, s.DisplayStyles);
         Assert.Equal(SettingLimits.NoVideoLimit, s.MaxConcurrentVideos);
         Assert.Equal(new[] { AppSettings.DefaultPicturesFolder() }, s.Folders);
+    }
+
+    [Fact]
+    public void Load_OldSingleStyle_BecomesTheOnlyOneChosen()
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(_path, """{ "Version": 4, "DisplayStyle": "Polaroid" }""");
+        Assert.Equal(new[] { DisplayStyle.Polaroid }, new SettingsStore(_path).Load().DisplayStyles);
+
+        File.WriteAllText(_path, """{ "DisplayStyles": [] }""");
+        Assert.Equal(new[] { DisplayStyle.Wall }, new SettingsStore(_path).Load().DisplayStyles);
     }
 
     [Fact]
@@ -148,6 +161,6 @@ public sealed class SettingsStoreTests : IDisposable
         Directory.CreateDirectory(_dir);
         File.WriteAllText(_path, """{ "DisplayStyle": "Hologram" }""");
 
-        Assert.Equal(DisplayStyle.Wall, new SettingsStore(_path).Load().DisplayStyle);
+        Assert.Equal(StyleRotation.Cycle, new SettingsStore(_path).Load().DisplayStyles);
     }
 }

@@ -5,7 +5,7 @@ using Xunit;
 
 namespace FamilyScreensaver.Tests;
 
-public class MomentsTests
+public class MomentsTests(Xunit.Abstractions.ITestOutputHelper output)
 {
     private static readonly DateTime Day = new(2014, 6, 14);
 
@@ -133,45 +133,47 @@ public class MomentsTests
 
 
     [Theory]
-    [InlineData(1)]
-    [InlineData(2)]
-    [InlineData(5)]
-    [InlineData(12)]
-    [InlineData(24)]
-    public void Arrange_FitsTheArea_WithoutOverlaps_AndFillsMostOfIt(int count)
+    [InlineData(1, 1920, 1080)]
+    [InlineData(3, 1920, 1080)]
+    [InlineData(8, 1920, 1080)]
+    [InlineData(12, 1920, 1080)]
+    [InlineData(24, 1920, 1080)]
+    [InlineData(12, 1080, 1920)]
+    public void ArrangeWithCards_FillsNearlyTheWholeScreen(int count, double width, double height)
     {
-        var random = new Random(count);
-        double[] aspects = Enumerable.Range(0, count).Select(_ => random.Next(3) switch { 0 => 0.75, 1 => 1.5, _ => 1.33 }).ToArray();
-        const double W = 1872, H = 964, Gap = 8;
-
-        IReadOnlyList<TileRect> tiles = Moments.Arrange(aspects, W, H, Gap);
-
-        Assert.Equal(count, tiles.Count);
-        foreach (TileRect t in tiles)
+        const double Gap = 8;
+        double worst = 1;
+        double total = 0;
+        for (int seed = 0; seed < 40; seed++)
         {
-            Assert.InRange(t.X, -0.01, W - t.Width + 0.01);
-            Assert.InRange(t.Y, -0.01, H - t.Height + 0.01);
-        }
-        for (int i = 0; i < tiles.Count; i++)
-        {
-            for (int j = i + 1; j < tiles.Count; j++)
+            var random = new Random(seed);
+            double[] aspects = Enumerable.Range(0, count).Select(_ => random.Next(3) switch { 0 => 0.75, 1 => 1.5, _ => 1.33 }).ToArray();
+            (TileRect first, IReadOnlyList<TileRect> photos, TileRect last) = Moments.ArrangeWithCards(aspects, width, height, Gap);
+
+            Assert.Equal(count, photos.Count);
+            // Reading order: the place card comes before the photos of its row.
+            TileRect[] all = photos.Append(last).Append(first).OrderBy(t => Math.Round(t.Y)).ThenBy(t => t.X).ToArray();
+            Assert.Equal(photos, all.Where(t => t != first && t != last));
+            Assert.Equal(last, all[^1]);
+            Assert.True(first.Height <= all.Min(t => t.Height) + 0.01, "the place card isn't in the shortest row");
+            Assert.True(first.Width < first.Height && last.Width < last.Height, "a card isn't portrait");
+            for (int i = 0; i < count; i++)
+                Assert.InRange(photos[i].Width / photos[i].Height / aspects[i], 1 / Moments.MaxStretch - 0.001, Moments.MaxStretch + 0.001); // hardly cropped
+            Assert.True(all.Min(t => t.Height) >= Moments.MinRowRatio * all.Max(t => t.Height) - 0.01, "rows too uneven");
+            foreach (TileRect t in all)
             {
-                TileRect a = tiles[i], b = tiles[j];
-                bool apart = a.X + a.Width <= b.X + 0.01 || b.X + b.Width <= a.X + 0.01 ||
-                             a.Y + a.Height <= b.Y + 0.01 || b.Y + b.Height <= a.Y + 0.01;
-                Assert.True(apart, $"tiles {i} and {j} overlap");
+                Assert.InRange(t.X, -0.01, width - t.Width + 0.01);
+                Assert.InRange(t.Y, -0.01, height - t.Height + 0.01);
+                Assert.True(Math.Min(t.Width, t.Height) > 90, "too small to read");
             }
+            for (int i = 1; i < all.Length; i++)
+                Assert.True(all[i].Y > all[i - 1].Y + 1 || all[i].X >= all[i - 1].X + all[i - 1].Width, "out of order or overlapping");
+            double covered = all.Sum(t => t.Width * t.Height) / (width * height);
+            total += covered;
+            worst = Math.Min(worst, covered);
         }
-        double covered = tiles.Sum(t => t.Width * t.Height) / (W * H);
-        Assert.True(covered > (count == 1 ? 0.35 : 0.55), $"only {covered:P0} covered");
-    }
-
-    [Fact]
-    public void Arrange_KeepsOrder_LeftToRightThenTopToBottom()
-    {
-        IReadOnlyList<TileRect> tiles = Moments.Arrange(Enumerable.Repeat(1.5, 9).ToArray(), 1800, 1000, 8);
-        for (int i = 1; i < tiles.Count; i++)
-            Assert.True(tiles[i].Y > tiles[i - 1].Y + 1 || (Math.Abs(tiles[i].Y - tiles[i - 1].Y) < 1 && tiles[i].X > tiles[i - 1].X));
+        output.WriteLine($"{count} photos on {width} x {height}: at least {worst:P0} covered, {total / 40:P0} on average");
+        Assert.True(worst > (count <= 3 ? 0.6 : 0.8) && total / 40 > 0.85, $"only {worst:P0} covered, {total / 40:P0} on average");
     }
 
     [Fact]
@@ -215,6 +217,20 @@ public class MomentsTests
         picker.NoteMoment(Enumerable.Range(0, MediaPicker.RecentMomentPaths)
             .Select(i => Shot($"other{i}", 35.6, -82.55, 100 + i * 0.01)));
         Assert.False(picker.InRecentMoment(moment[40]));
+    }
+
+    [Fact]
+    public void ArrangeWithCards_WithoutTheClock_HasOnlyTheFirstCard()
+    {
+        double[] aspects = { 1.5, 0.75, 1.5, 1.33, 0.75, 1.78, 1.5 };
+        (TileRect first, IReadOnlyList<TileRect> photos, TileRect last) = Moments.ArrangeWithCards(aspects, 1920, 1080, 8, lastCard: false);
+
+        Assert.Equal(default, last);
+        Assert.Equal(aspects.Length, photos.Count);
+        for (int i = 0; i < aspects.Length; i++)
+            Assert.InRange(photos[i].Width / photos[i].Height / aspects[i], 1 / Moments.MaxStretch - 0.001, Moments.MaxStretch + 0.001);
+        double covered = photos.Append(first).Sum(t => t.Width * t.Height) / (1920 * 1080);
+        Assert.True(covered > 0.8, $"covers {covered:P0}");
     }
 
     [Fact]

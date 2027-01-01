@@ -11,7 +11,9 @@ namespace FamilyScreensaver.Layouts;
 
 /// <summary>
 /// A fixed grid of photos filling the screen. Tiles fill in one by one at start; after that, every
-/// <c>MosaicFlipSeconds</c> one of the longest-shown tiles changes with a crossfade or a card flip.
+/// <c>MosaicFlipSeconds</c> one of the longest-shown tiles changes with a crossfade or a card flip. With
+/// <c>ShowClock</c> on, one landscape cell is split between a portrait clock card and a narrower photo; when
+/// its turn to change comes, the clock moves to another cell.
 /// </summary>
 internal sealed class MosaicGridLayout : ILayoutEngine
 {
@@ -121,7 +123,7 @@ internal sealed class MosaicGridLayout : ILayoutEngine
 
     public IReadOnlyList<SelectableTile> GetSelectableTiles() =>
         _tiles.Where(t => t.Current is not null)
-              .Select(t => new SelectableTile(t.Current!.Item, t.Host))
+              .Select(t => new SelectableTile(t.Current!.Item, t.IsClock ? t.PhotoElement! : t.Host))
               .ToList();
 
     public void Dispose() => Stop();
@@ -144,7 +146,8 @@ internal sealed class MosaicGridLayout : ILayoutEngine
         {
             tile.Host.Children.Remove(element);
             tile.Current = null;
-            tile.CurrentElement = null;
+            tile.CurrentElement = tile.PhotoElement = null;
+            tile.IsClock = false; // dealt again when the cell refills
             tile.Animating = false;
             _services?.Picker.Release(removed.Item);
             _nextChange = DateTime.UtcNow; // refill straight away
@@ -166,6 +169,15 @@ internal sealed class MosaicGridLayout : ILayoutEngine
         if (empty.Count == 0 && _paused)
             return;
         List<Tile> candidates = empty.Count > 0 ? empty : TilesToChange();
+
+        // The clock is dealt in right after the first photo.
+        bool withClock = false;
+        if (HasContent && _services!.Settings.ShowClock && !_tiles.Any(t => t.IsClock) &&
+            empty.FirstOrDefault(t => !t.IsPortrait) is { } clockCell)
+        {
+            withClock = true;
+            candidates = new List<Tile> { clockCell };
+        }
         if (candidates.Count == 0)
             return;
 
@@ -175,7 +187,7 @@ internal sealed class MosaicGridLayout : ILayoutEngine
         LoadedMedia? media = null;
         foreach (Tile tile in candidates)
         {
-            if (_queue.TryTake(m => Fits(m, tile), out media))
+            if (_queue.TryTake(m => Fits(m, portrait: tile.IsPortrait || withClock), out media))
             {
                 target = tile;
                 break;
@@ -191,18 +203,29 @@ internal sealed class MosaicGridLayout : ILayoutEngine
         if (media is null)
             return;
 
-        Show(target, media, animate: true, flip: empty.Count == 0 && _random.Next(3) == 0);
+        // The clock's turn to change: it moves to the landscape cell that has waited longest, with a photo beside
+        // it. If there's no such cell or photo, it stays and only the photo beside it changes.
+        if (target.IsClock)
+        {
+            Tile? next = _tiles.Where(t => t != target && !t.Animating && !t.IsPortrait).MinBy(t => t.ShownAt);
+            if (next is not null && (_queue.TryTake(m => Fits(m, portrait: true), out LoadedMedia? beside) || _queue.TryTake(out beside)) && beside is not null)
+                Show(next, beside, withClock: true, flip: false);
+            else
+                withClock = true;
+        }
+
+        Show(target, media, withClock, flip: empty.Count == 0 && !withClock && _random.Next(3) == 0);
         _nextChange = now + (empty.Count > 0 ? FillStagger : _flipInterval);
     }
 
-    /// <summary>True if the photo's shape suits the cell: portrait in portrait, landscape in landscape, square in either.</summary>
-    private static bool Fits(LoadedMedia media, Tile tile)
+    /// <summary>True if the photo's shape suits the space: portrait in portrait, landscape in landscape, square in either.</summary>
+    private static bool Fits(LoadedMedia media, bool portrait)
     {
         int w = media.Image.PixelWidth, h = media.Image.PixelHeight;
         if (w <= 0 || h <= 0)
             return true;
         double aspect = (double)w / h;
-        return aspect is > 0.9 and < 1.1 || (aspect < 1) == tile.IsPortrait;
+        return aspect is > 0.9 and < 1.1 || (aspect < 1) == portrait;
     }
 
     /// <summary>
@@ -212,11 +235,16 @@ internal sealed class MosaicGridLayout : ILayoutEngine
     private List<Tile> TilesToChange() =>
         _tiles.Where(t => !t.Animating).OrderBy(t => t.ShownAt).Take(3).OrderBy(_ => _random.Next()).ToList();
 
-    private void Show(Tile tile, LoadedMedia media, bool animate, bool flip)
+    private void Show(Tile tile, LoadedMedia media, bool withClock, bool flip)
     {
+        double width = tile.Host.Width, height = tile.Host.Height;
+
         // The tile's content: the image, a caption on top, and (later) a video player between them.
-        Grid image = TileVisual.Create(media.Image, tile.Host.Width, tile.Host.Height,
-            _services?.CaptionFor(media.Item, tile.Host.Width, tile.Host.Height));
+        Grid photo;
+        Grid image = withClock
+            ? TileVisual.CreateWithCard((w, h) => TextCards.Clock(w, h, _services!), cardFirst: _random.Next(2) == 0, maxShare: 0.5,
+                width, height, Gap, w => TileVisual.Create(media.Item, media.Image, w, height, _services!), out photo)
+            : photo = TileVisual.Create(media.Item, media.Image, width, height, _services!);
 
         // A video that's still waiting for a slot stops here; its poster takes part in the transition.
         _services?.Videos.Release(tile.Video);
@@ -225,15 +253,10 @@ internal sealed class MosaicGridLayout : ILayoutEngine
         tile.Outgoing = tile.Current;
         tile.OutgoingElement = tile.CurrentElement;
         tile.Current = media;
+        tile.IsClock = withClock;
         tile.CurrentElement = image;
+        tile.PhotoElement = photo;
         tile.ShownAt = DateTime.UtcNow;
-
-        if (!animate)
-        {
-            tile.Host.Children.Add(image);
-            FinishChange(tile);
-            return;
-        }
 
         tile.Animating = true;
         if (flip && tile.OutgoingElement is not null)
@@ -289,7 +312,7 @@ internal sealed class MosaicGridLayout : ILayoutEngine
 
         // Start a video once its poster is fully in place, so the player sits on top of it.
         if (_running && tile.Current?.Item.Kind == Core.Media.MediaKind.Video && tile.Video is null)
-            tile.Video = _services?.Videos.Show(tile.Current.Item, tile.CurrentElement!);
+            tile.Video = _services?.Videos.Show(tile.Current.Item, tile.PhotoElement!);
     }
 
     private sealed class Tile(Grid host, bool isPortrait)
@@ -297,7 +320,11 @@ internal sealed class MosaicGridLayout : ILayoutEngine
         public Grid Host { get; } = host;
         public bool IsPortrait { get; } = isPortrait;
         public LoadedMedia? Current { get; set; }
+        public bool IsClock { get; set; }
         public Grid? CurrentElement { get; set; }
+
+        /// <summary>The photo itself: all of <see cref="CurrentElement"/>, or the part beside the clock.</summary>
+        public Grid? PhotoElement { get; set; }
         public LoadedMedia? Outgoing { get; set; }
         public Grid? OutgoingElement { get; set; }
         public DateTime ShownAt { get; set; } = DateTime.MinValue;

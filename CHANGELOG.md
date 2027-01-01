@@ -7,6 +7,15 @@ What changed in each version, newest first. Work that hasn't been released yet g
 ### Added
 
 - Setup checks that this PC can show HEIC photos and play HEVC videos, as many phones make. If not, it offers to open the Microsoft Store page of the Windows extension that's missing.
+- Two new display styles, *Splitting Cascade Random* and *Splitting Cascade Time & Place Moments*: three photos fill the screen, then one at a time they split into two, and so on, faster and faster, then it all fades and starts again. The second takes each round from one outing, with a card saying where and when. Settings › Display has the number of splits and the speed-up.
+- Settings › Display has a checkbox for each display style, so you can rotate between just the ones you like. D steps through the ticked ones, or through all of them if only one is ticked. New installs start with all six, changing every 5 minutes; if you already have settings, your choice is kept.
+- A clock card with the current time and date sits among the photos in every display style. Turn it off in Settings › Display.
+- The family calendar shows the current time.
+
+### Changed
+
+- Time & Place Moments fills the screen: the place and date are now on a small card in the shortest row of photos instead of a strip along the bottom, and the rows fit the screen more closely (photos may be cropped a little).
+- Photo stacks cover nearly the whole background: the screen fills within seconds, the pile is bigger, and each photo lands where the most background shows.
 
 ## 2027-01-01 Code Review Fixes & Cleanup
 

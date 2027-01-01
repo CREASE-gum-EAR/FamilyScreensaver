@@ -5,11 +5,12 @@
         xmlns:vm="clr-namespace:FamilyScreensaver.Settings"
         xmlns:local="clr-namespace:FamilyScreensaver.Windows"
         Title="Family Screensaver Settings"
-        Width="640" Height="600"
+        Width="640" Height="660"
         MinWidth="520" MinHeight="460"
         ShowInTaskbar="True">
     <Window.Resources>
         <vm:MinutesOrNeverConverter x:Key="MinutesOrNever" />
+        <vm:CascadeLevelsConverter x:Key="CascadeLevels" />
         <Style TargetType="Slider">
             <Setter Property="IsSnapToTickEnabled" Value="True" />
             <Setter Property="TickFrequency" Value="1" />
@@ -89,6 +90,7 @@
 
             <!-- Display -->
             <TabItem Header="Display">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <Grid Margin="12">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
@@ -109,18 +111,29 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <TextBlock Grid.Row="0" Style="{StaticResource Label}" Text="Display style" />
-                    <ComboBox Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2"
-                              ItemsSource="{x:Static vm:SettingsViewModel.DisplayStyles}"
-                              DisplayMemberPath="Label" SelectedValuePath="Value"
-                              SelectedValue="{Binding Settings.DisplayStyle}" />
+                    <TextBlock Grid.Row="0" Style="{StaticResource Label}" Text="Display styles" VerticalAlignment="Top" Margin="0,10,16,0" />
+                    <StackPanel Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,4">
+                        <Border BorderBrush="#ABADB3" BorderThickness="1" Background="White" Padding="8,4">
+                            <ItemsControl ItemsSource="{Binding Styles}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:StyleEntry}">
+                                        <CheckBox Content="{Binding Label}" IsChecked="{Binding IsChosen}" Margin="0,3" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Border>
+                        <TextBlock x:Name="StyleNote" Style="{StaticResource Note}" Margin="0,4,0,0" />
+                    </StackPanel>
 
-                    <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Rotate every" />
-                    <Slider Grid.Row="1" Grid.Column="1" x:Name="RotateSlider"
+                    <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Change style every" />
+                    <Slider Grid.Row="1" Grid.Column="1" x:Name="RotateSlider" ValueChanged="OnRotateChanged"
                             Value="{Binding Settings.RotateMinutes}"
-                            ToolTip="How often the Rotate style switches styles. All the way left: never." />
+                            ToolTip="With more than one style ticked: how long each shows before the next. All the way left: never." />
                     <TextBlock Grid.Row="1" Grid.Column="2" Style="{StaticResource Value}"
                                Text="{Binding Value, ElementName=RotateSlider, Converter={StaticResource MinutesOrNever}}" />
 
@@ -137,9 +150,10 @@
                     <TextBlock Grid.Row="3" Grid.Column="2" Style="{StaticResource Value}"
                                Text="{Binding Value, ElementName=RowsSlider, StringFormat={}{0:0}}" />
 
-                    <TextBlock Grid.Row="4" Style="{StaticResource Label}" Text="Mosaic tile change" />
+                    <TextBlock Grid.Row="4" Style="{StaticResource Label}" Text="Mosaic / cascade change" />
                     <Slider Grid.Row="4" Grid.Column="1" x:Name="MosaicSlider"
-                            Value="{Binding Settings.MosaicFlipSeconds}" />
+                            Value="{Binding Settings.MosaicFlipSeconds}"
+                            ToolTip="Shifting mosaic: how often a tile changes. Splitting Cascade: the wait before the first split." />
                     <TextBlock Grid.Row="4" Grid.Column="2" Style="{StaticResource Value}"
                                Text="{Binding Value, ElementName=MosaicSlider, StringFormat='every {0:0} s'}" />
 
@@ -150,17 +164,32 @@
                     <TextBlock Grid.Row="5" Grid.Column="2" Style="{StaticResource Value}"
                                Text="{Binding Value, ElementName=MomentSlider, StringFormat={}{0:0} s}" />
 
-                    <TextBlock Grid.Row="6" Style="{StaticResource Label}" Text="Multiple monitors" />
-                    <ComboBox Grid.Row="6" Grid.Column="1" Grid.ColumnSpan="2"
+                    <TextBlock Grid.Row="6" Style="{StaticResource Label}" Text="Cascade splits" />
+                    <Slider Grid.Row="6" Grid.Column="1" x:Name="CascadeLevelsSlider" TickPlacement="BottomRight"
+                            Value="{Binding Settings.CascadeLevels}"
+                            ToolTip="Splitting Cascade: how many times every photo splits in two before the screen fades and starts over. Past 6, the photos get tiny, videos show as stills, and a round can take many minutes." />
+                    <TextBlock Grid.Row="6" Grid.Column="2" Style="{StaticResource Value}"
+                               Text="{Binding Value, ElementName=CascadeLevelsSlider, Converter={StaticResource CascadeLevels}}" />
+
+                    <TextBlock Grid.Row="7" Style="{StaticResource Label}" Text="Cascade speed-up" />
+                    <Slider Grid.Row="7" Grid.Column="1" x:Name="CascadeSpeedSlider"
+                            Value="{Binding Settings.CascadeSpeedUpPercent}"
+                            ToolTip="Splitting Cascade: how much faster it gets each time every photo has split. The first wait is the Mosaic / cascade change time. All the way left: a steady pace." />
+                    <TextBlock Grid.Row="7" Grid.Column="2" Style="{StaticResource Value}"
+                               Text="{Binding Value, ElementName=CascadeSpeedSlider, StringFormat={}{0:0} % per level}" />
+
+                    
+<TextBlock Grid.Row="8" Style="{StaticResource Label}" Text="Multiple monitors" />
+                    <ComboBox Grid.Row="8" Grid.Column="1" Grid.ColumnSpan="2"
                               ItemsSource="{x:Static vm:SettingsViewModel.MultiMonitorModes}"
                               DisplayMemberPath="Label" SelectedValuePath="Value"
                               SelectedValue="{Binding Settings.MultiMonitorMode}" />
 
-                    <CheckBox Grid.Row="7" Grid.Column="0" Grid.ColumnSpan="3" x:Name="CaptionsCheck"
+                    <CheckBox Grid.Row="9" Grid.Column="0" Grid.ColumnSpan="3" x:Name="CaptionsCheck"
                               Content="Show captions (date and place)" IsChecked="{Binding Settings.ShowCaptions}" />
 
-                    <TextBlock Grid.Row="8" Style="{StaticResource Label}" Text="Font" />
-                    <ComboBox Grid.Row="8" Grid.Column="1" Grid.ColumnSpan="2"
+                    <TextBlock Grid.Row="10" Style="{StaticResource Label}" Text="Font" />
+                    <ComboBox Grid.Row="10" Grid.Column="1" Grid.ColumnSpan="2"
                               ItemsSource="{x:Static vm:SettingsViewModel.CaptionFonts}"
                               SelectedValuePath="Value" SelectedValue="{Binding Settings.CaptionFont}"
                               ToolTip="Used for the whole screensaver: captions, calendar and controls."
@@ -177,25 +206,30 @@
                         </ComboBox.ItemTemplate>
                     </ComboBox>
 
-                    <TextBlock Grid.Row="9" Style="{StaticResource Label}" Text="Caption size" Margin="20,0,16,0"
+                    <TextBlock Grid.Row="11" Style="{StaticResource Label}" Text="Caption size" Margin="20,0,16,0"
                                IsEnabled="{Binding IsChecked, ElementName=CaptionsCheck}" />
-                    <Slider Grid.Row="9" Grid.Column="1" x:Name="CaptionSizeSlider" TickFrequency="10"
+                    <Slider Grid.Row="11" Grid.Column="1" x:Name="CaptionSizeSlider" TickFrequency="10"
                             Value="{Binding Settings.CaptionSizePercent}"
                             IsEnabled="{Binding IsChecked, ElementName=CaptionsCheck}"
                             ToolTip="Captions also grow and shrink with the photo they're on." />
-                    <TextBlock Grid.Row="9" Grid.Column="2" Style="{StaticResource Value}"
+                    <TextBlock Grid.Row="11" Grid.Column="2" Style="{StaticResource Value}"
                                Text="{Binding Value, ElementName=CaptionSizeSlider, StringFormat={}{0:0} %}" />
 
-                    <TextBlock Grid.Row="10" Style="{StaticResource Label}" Text="Controls auto-hide after" />
-                    <Slider Grid.Row="10" Grid.Column="1" x:Name="TimeoutSlider"
+                    <CheckBox Grid.Row="12" Grid.Column="0" Grid.ColumnSpan="3"
+                              Content="Show a clock card (current time and date) among the photos" IsChecked="{Binding Settings.ShowClock}"
+                              ToolTip="In every display style. Its text follows the caption size." />
+
+                    <TextBlock Grid.Row="13" Style="{StaticResource Label}" Text="Controls auto-hide after" />
+                    <Slider Grid.Row="13" Grid.Column="1" x:Name="TimeoutSlider"
                             Value="{Binding Settings.InteractiveTimeoutSeconds}" />
-                    <TextBlock Grid.Row="10" Grid.Column="2" Style="{StaticResource Value}"
+                    <TextBlock Grid.Row="13" Grid.Column="2" Style="{StaticResource Value}"
                                Text="{Binding Value, ElementName=TimeoutSlider, StringFormat={}{0:0} s}" />
-                    <TextBlock Grid.Row="11" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource Note}"
+                    <TextBlock Grid.Row="14" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource Note}"
                                Text="How long the paused controls stay up with no input before the slideshow resumes." />
-                    <TextBlock Grid.Row="12" Grid.Column="0" Grid.ColumnSpan="3" Style="{StaticResource Note}" Margin="0,16,0,0"
+                    <TextBlock Grid.Row="15" Grid.Column="0" Grid.ColumnSpan="3" Style="{StaticResource Note}" Margin="0,16,0,0"
                                Text="Place names in captions come from GeoNames (geonames.org), licensed under Creative Commons Attribution 4.0. They're built into the screensaver, so no location is ever looked up online." />
                 </Grid>
+                </ScrollViewer>
             </TabItem>
 
             <!-- Videos -->

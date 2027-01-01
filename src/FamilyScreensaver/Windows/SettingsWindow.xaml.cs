@@ -34,6 +34,8 @@ public partial class SettingsWindow : Window
         SetRange(RowsSlider, SettingLimits.RowsMin, SettingLimits.RowsMax);
         SetRange(MosaicSlider, SettingLimits.MosaicFlipSecondsMin, SettingLimits.MosaicFlipSecondsMax);
         SetRange(MomentSlider, SettingLimits.MomentSecondsMin, SettingLimits.MomentSecondsMax);
+        SetRange(CascadeLevelsSlider, SettingLimits.CascadeLevelsMin, SettingLimits.CascadeLevelsMax);
+        SetRange(CascadeSpeedSlider, SettingLimits.CascadeSpeedUpPercentMin, SettingLimits.CascadeSpeedUpPercentMax);
         SetRange(TimeoutSlider, SettingLimits.InteractiveTimeoutSecondsMin, SettingLimits.InteractiveTimeoutSecondsMax);
         SetRange(CaptionSizeSlider, SettingLimits.CaptionSizePercentMin, SettingLimits.CaptionSizePercentMax);
         SetRange(FavoriteSlider, SettingLimits.BoostMin, SettingLimits.BoostMax);
@@ -75,6 +77,25 @@ public partial class SettingsWindow : Window
         _model = model;
         DataContext = model;
         ShowStartChoices();
+        foreach (StyleEntry style in model.Styles)
+            style.Changed += UpdateStyleNote;
+        UpdateStyleNote();
+    }
+
+    private void OnRotateChanged(object sender, RoutedPropertyChangedEventArgs<double> e) => UpdateStyleNote();
+
+    /// <summary>Says what happens when the ticked styles alone don't make it clear.</summary>
+    private void UpdateStyleNote()
+    {
+        if (_model is null) // the slider is still being set up
+            return;
+        int chosen = _model.Styles.Count(s => s.IsChosen);
+        RotateSlider.IsEnabled = chosen > 1;
+        StyleNote.Text =
+            chosen == 0 ? "Nothing is ticked, so the scrolling collage wall will be shown."
+            : chosen > 1 && RotateSlider.Value < 1 ? "The style won't change by itself until you set \u201CChange style every\u201D below. The D key goes to the next one."
+            : "";
+        StyleNote.Visibility = StyleNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void ShowStartChoices()
