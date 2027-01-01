@@ -4,6 +4,8 @@ What changed in each version, newest first. Work that hasn't been released yet g
 
 ## Unreleased
 
+## 2027-01-01 Code Review Fixes & Cleanup
+
 ### Fixed
 
 - Pasting coordinates in Settings › Places when the town name data failed to load no longer crashes Settings.
