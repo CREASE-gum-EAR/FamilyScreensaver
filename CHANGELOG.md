@@ -4,6 +4,8 @@ What changed in each version, newest first. Work that hasn't been released yet g
 
 ## Unreleased
 
+## 2027-01-01 Clock and New Cascade Styles
+
 ### Added
 
 - Setup checks that this PC can show HEIC photos and play HEVC videos, as many phones make. If not, it offers to open the Microsoft Store page of the Windows extension that's missing.
@@ -16,8 +18,7 @@ What changed in each version, newest first. Work that hasn't been released yet g
 
 - Time & Place Moments fills the screen: the place and date are now on a small card in the shortest row of photos instead of a strip along the bottom, and the rows fit the screen more closely (photos may be cropped a little).
 - Photo stacks cover nearly the whole background: the screen fills within seconds, the pile is bigger, and each photo lands where the most background shows.
-
-## 2027-01-01 Code Review Fixes & Cleanup
+- Large library scans now update the live index incrementally instead of rebuilding and re-sorting the full list every few seconds.
 
 ### Fixed
 
@@ -26,10 +27,6 @@ What changed in each version, newest first. Work that hasn't been released yet g
 - Videos that fail immediately when opening are now skipped for the rest of the session, matching playback failures.
 - Switching display styles quickly and exiting mid-fade now disposes fading-out layouts immediately.
 - Fixed an edge case where silencing audio could leave a background video tile unmuted.
-
-### Changed
-
-- Large library scans now update the live index incrementally instead of rebuilding and re-sorting the full list every few seconds.
 
 ## 2026-12-31 Reconnecting Folders
 
