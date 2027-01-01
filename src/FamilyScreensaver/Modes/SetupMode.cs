@@ -60,6 +60,8 @@ internal static class SetupMode
             "Family Photo Screensaver is installed.\n\nScreen Saver Settings opens next. Click Settings… there to choose your photo folders.",
             Title, MessageBoxButton.OK, MessageBoxImage.Information);
 
+        OfferMissingCodecs(CodecCheck.Missing());
+
         // Makes it the chosen screensaver for this user and opens Screen Saver Settings.
         Process.Start(new ProcessStartInfo(
             Path.Combine(Environment.SystemDirectory, "rundll32.exe"), $"desk.cpl,InstallScreenSaver {ScreensaverFile}")
@@ -147,6 +149,27 @@ internal static class SetupMode
             MessageBox.Show("Nothing was changed: Windows needs an administrator's permission for this.",
                 Title, MessageBoxButton.OK, MessageBoxImage.Information);
             return false;
+        }
+    }
+
+    /// <summary>Asks about one extension at a time, because the Store shows one page at a time.</summary>
+    private static void OfferMissingCodecs(IReadOnlyList<CodecExtension> missing)
+    {
+        foreach (CodecExtension extension in missing)
+        {
+            if (MessageBox.Show(extension.Question, Title, MessageBoxButton.YesNo, MessageBoxImage.Information) != MessageBoxResult.Yes)
+                continue;
+            try
+            {
+                Process.Start(new ProcessStartInfo(extension.StoreLink) { UseShellExecute = true })?.Dispose();
+            }
+            catch (Win32Exception ex)
+            {
+                // Some PCs have no Store; the screensaver itself is already installed.
+                Log.Warn("Couldn't open the Microsoft Store.", ex);
+                MessageBox.Show($"The Microsoft Store couldn't be opened. You can search for \"{extension.Name}\" there later.",
+                    Title, MessageBoxButton.OK, MessageBoxImage.Information);
+            }
         }
     }
 
