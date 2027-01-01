@@ -93,7 +93,7 @@ internal sealed class ScreensaverMode : IDisposable
             {
                 FontFamily = Captions.FontFor(Settings.CaptionFont) ?? Captions.DefaultFont, // one font for everything
             };
-            DisplayStyle style = StyleRotation.StyleFor(Settings.DisplayStyle, Settings.MultiMonitorMode, i, step: 0);
+            DisplayStyle style = StyleRotation.First(Settings.DisplayStyles, Settings.MultiMonitorMode, i);
             window.AttachLayouts(services);
             _windows.Add(window);
             _styles.Add(style);
@@ -113,8 +113,8 @@ internal sealed class ScreensaverMode : IDisposable
         _library.SourcesChanged += (_, _) => app.Dispatcher.BeginInvoke(OnSourcesChanged);
         _library.Start();
 
-        // RotateMinutes 0 means never: Rotate then just shows the first style.
-        if (Settings.DisplayStyle == DisplayStyle.Rotate && Settings.RotateMinutes > 0)
+        // RotateMinutes 0 means never: each screen then keeps the style it starts with.
+        if (Settings.DisplayStyles.Count > 1 && Settings.RotateMinutes > 0)
         {
             _rotateTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMinutes(Settings.RotateMinutes) };
             _rotateTimer.Tick += (_, _) => Rotate();
@@ -131,7 +131,7 @@ internal sealed class ScreensaverMode : IDisposable
         _healthTimer.Tick += (_, _) => LogHealth();
         _healthTimer.Start();
 
-        Log.Info($"Screensaver running on {_windows.Count} monitor(s), style {Settings.DisplayStyle}.");
+        Log.Info($"Screensaver running on {_windows.Count} monitor(s), style {string.Join(", ", Settings.DisplayStyles)}.");
     }
 
     private readonly DispatcherTimer _healthTimer;
@@ -183,7 +183,7 @@ internal sealed class ScreensaverMode : IDisposable
     private void Rotate()
     {
         for (int i = 0; i < _windows.Count; i++)
-            SetStyle(i, StyleRotation.Next(_styles[i]));
+            SetStyle(i, StyleRotation.Next(_styles[i], Settings.DisplayStyles));
     }
 
     private void SetStyle(int index, DisplayStyle style)
@@ -201,7 +201,7 @@ internal sealed class ScreensaverMode : IDisposable
     private (IReadOnlyList<SaverWindow> Changed, DisplayStyle Style) NextStyle(SaverWindow? window)
     {
         int index = window is null ? 0 : Math.Max(0, _windows.IndexOf(window));
-        DisplayStyle style = StyleRotation.Next(_styles[index]);
+        DisplayStyle style = StyleRotation.Next(_styles[index], Settings.DisplayStyles);
         var changed = new List<SaverWindow>();
         for (int i = 0; i < _windows.Count; i++)
         {

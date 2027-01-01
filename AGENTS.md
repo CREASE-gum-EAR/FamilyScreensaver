@@ -76,7 +76,7 @@ Windows calls the `.scr` with these args (case-insensitive; may appear as `/c:12
 | L | Cycle location views: Everything → Near home → Around each saved place (combines with O; keeps N's flip) |
 | N | Flip the current place: Near home ↔ Away from home, Around X ↔ Not around X, a G cluster ↔ everything but it; with no place on, Away from home |
 | G | The cluster around the selected item: within 15 miles, the unbroken run in time with no gap over 1 hour between photos; G again returns to everything |
-| D | Next display style (Wall → Mosaic → Photo stacks → Time & Place Moments) on every screen, or just the screen under the mouse with "Each screen on its own"; lasts until exit, restarts the Rotate countdown, saved setting unchanged |
+| D | Next display style of those ticked in Settings, or of all six if only one is (Wall → Mosaic → Photo stacks → Time & Place Moments → Splitting Cascade Random → Splitting Cascade Time & Place Moments) on every screen, or just the screen under the mouse with "Each screen on its own"; lasts until exit, restarts the rotation countdown, saved setting unchanged |
 | H | Hide selected item (fade it out, persist) |
 | ? or F1 | Open the guide (features, usage, installing; `Windows/GuideOverlay.xaml`) on the screen in use; while open, ↑ ↓ PgUp PgDn Home End / wheel scroll it, Esc ? F1 Space close it, and interactive mode doesn't time out. The shortcut panel is shown throughout interactive mode, except while something is full screen or the guide or calendar is up |
 | C | Exit to Settings: starts this program with `/c` (UseShellExecute=false), then closes the screensaver |
@@ -110,24 +110,27 @@ All implement `ILayoutEngine`: Initialize(canvas, size, `LayoutServices`), Start
 
 - **CollageWallLayout**: `Rows` rows (any resolution) of mixed-size tiles (respect aspect ratio, justified-gallery style) scrolling slowly in one direction; new tiles stream in at the edge, offscreen tiles are recycled.
 - **MosaicGridLayout**: `Rows` rows of equal-width columns: 3:2 landscape cells, and every other column has a portrait cell two rows tall (sometimes two with 5+ rows). Each cell prefers a photo of its own shape (waits ~1 s for one, then crops whatever is ready); every few seconds a tile, drawn at random from the three shown longest, flips/crossfades to a new item.
-- **PhotoStackLayout** ("Photo stacks"): borderless photos at their own aspect ratio, about one row tall (`Rows`), captioned like the other styles, drop (more often at higher `ScrollSpeed`) onto a dark backdrop with slight random rotation and a shadow; old ones slide off when the pile gets too big.
-- **MomentsLayout** ("Time & Place Moments"): the picker's next item seeds a moment — `MediaPicker.MomentAround` gathers the eligible items around it by the G rule (15 miles, no gap over 1 h; a seed without GPS uses its own folder) via `Core/Layouts/Moments`. Up to `Moments.MaxTiles(Rows)` of them (one drawn at random from each equal stretch of the moment, seed kept, and at least one video if the moment has any) are arranged as justified rows filling the screen, titled with the place and date/time range; after `MomentSeconds` (5–120, default 20) it crossfades to the next moment. Seeds whose moment has fewer than 3 items are passed over (up to 8 tries). [ ] step back / forward through the last 30 moments.
+- **PhotoStackLayout** ("Photo stacks"): borderless photos at their own aspect ratio, about one row tall (`Rows`), captioned like the other styles, drop (more often at higher `ScrollSpeed`) onto a dark backdrop with slight random rotation and a shadow. Each lands where the most backdrop shows (`StackPlacement.Choose`), every half second until the screen is covered; once the pile is about 2.5 screens' worth of photos, each drop first takes off the older one that uncovers the least (`ChooseRemoval`).
+- **MomentsLayout** ("Time & Place Moments"): the picker's next item seeds a moment — `MediaPicker.MomentAround` gathers the eligible items around it by the G rule (15 miles, no gap over 1 h; a seed without GPS uses its own folder) via `Core/Layouts/Moments`. Up to `Moments.MaxTiles(Rows)` of them (one drawn at random from each equal stretch of the moment, seed kept, and at least one video if the moment has any) are arranged as justified rows filling the screen (`Moments.ArrangeWithCards`: photos are cropped by at most 20%, only to close gaps, and the shortest row is at least 40% of the tallest). Text cards sit in the rows like photos (`Layouts/TextCards`), both narrow portraits: the place card (place, weekday, short date, time range) at the left of the shortest row, the clock card (if on) after the last photo, at the bottom right; after `MomentSeconds` (5–120, default 20) it crossfades to the next moment. Seeds whose moment has fewer than 3 items are passed over (up to 8 tries). [ ] step back / forward through the last 30 moments.
+- **CascadeLayout** ("Splitting Cascade Random" and "Splitting Cascade Time & Place Moments", one class): starts with a portrait and two landscapes, then one photo at a time fades into two new ones in its place, and so on (`Core/Layouts/CascadeRound`): always across the longer side, so landscape and portrait alternate; the largest tiles first, in random order; `CascadeLevels` halvings. Waits start at `MosaicFlipSeconds` and get `CascadeSpeedUpPercent` shorter with each level (not each split), never under 0.25 s. Past 6 halvings videos show as stills. The finished screen holds 6 s, then fades to the next round. Portrait tiles get portrait photos and landscape tiles landscape ones: Random keeps picking until one fits (up to 20) and saves the rest (up to 60) for later tiles; a moment uses what it has. Photos are loaded eight splits ahead. Random takes them from the picker; the other takes each round from one moment (`Moments.Pick`, shared with MomentsLayout), with the same place card instead of captions: beside a photo in a landscape tile from the start, and when that tile splits, into a portrait and two landscapes, one of them keeps the card, and when the moment is too small for two new photos per split, the splitting photo stays in one half.
+- **Clock card** (`ShowClock`, `Layouts/TextCards`): the time, weekday and short date ("Dec 31") one above the other on a narrow portrait card among the photos, in every style; it can't be selected, and keeps time while paused. Wall: scrolls past; the next one starts to scroll in only once the last has scrolled off (`CollageWallModel.PlaceCard`). Mosaic: shares one landscape cell (one row, never a two-row portrait cell) with a narrower photo, and moves to another when its turn to change comes. Photo stacks: 60% as tall as a photo, always on top of the pile, dealt to a new spot every few photos. Moments: last in the rows. Cascade: beside a photo in one tile of the last landscape level still tall enough to read (15% of the screen), which then doesn't split. Text on cards breaks only between its parts (never inside a date or a time); otherwise it shrinks.
 - Open to other layouts and display styles.
-- Setting `DisplayStyle` = Wall | Mosaic | Polaroid (= Photo stacks; the old name is kept so existing settings files still load) | Moments (= Time & Place Moments) | Rotate (rotate between all four every N minutes, 1–240; 0 = never, the default).
+- Setting `DisplayStyles` = one or more of Wall | Mosaic | Polaroid (= Photo stacks; the old name is kept so existing settings files still load) | Moments (= Time & Place Moments) | CascadeRandom | CascadeMoments, ticked in Settings. With more than one, they rotate in that order every `RotateMinutes` (1–240, default 5; 0 = never: each screen keeps the style it starts with). Files from before the list had one `DisplayStyle`, with `Rotate` for all of them; `AppSettings.Upgrade` converts it.
 
 ## Family calendar
 
-- Comes up on every monitor every `EveryMinutes` for `ShowSeconds`, pausing the layouts and videos underneath (`CalendarSchedule`; both clocks stop while someone uses the controls). Never automatically without a calendar that has loaded. It doesn't stop the Rotate timer, because stopping restarts its countdown.
+- Comes up on every monitor every `EveryMinutes` for `ShowSeconds`, pausing the layouts and videos underneath (`CalendarSchedule`; both clocks stop while someone uses the controls). Never automatically without a calendar that has loaded. It doesn't stop the rotation timer, because stopping restarts its countdown.
 - Each calendar is an iCal link (`webcal://` = `https://`) or an `.ics` path. Refreshed every 30 min (2 min after a failure); the last good copy is kept in `%AppData%\FamilyScreensaver\calendars`, named by a hash of the link, and deleted with the calendar. Events cover 12 months back to 24 ahead.
 - The order of the list in Settings (▲ Up / ▼ Down) decides which calendar's all-day and multi-day bars come first; events with a time stay in time order, and the list settles ties.
 - Calendar pane: no date range at the top. Event titles wrap to a second line, breaking at any character, but go back to one line when wrapping would hide an event behind "+N more". Day numbers sit at the bottom right over the events, with the month's name on the first day shown and where two months meet ("December 31 | January 1").
+- The current time is at the top of the agenda, or at the right of the strip under the calendar when the agenda is off (always shown; `ShowClock` is only the card among the photos).
 - Agenda: Today and Tomorrow are bars on a line of their own. Events with a time leave it when they end, all-day events at midnight; scrolling up shows them. The color key is at its bottom, or in a strip under the calendar when the agenda is off.
 - The screen edges are 10 px and the gap between calendar and agenda 20 px, on a 1080-line screen.
 - On an upright screen the agenda goes above (Left) or below (Right) the calendar.
 
 ## Captions
 
-- Show the full date taken (e.g. "June 14, 2014"; Arial unless another font is chosen) and place (e.g. "Asheville, NC") when available. Toggle via setting; font size scales with tile size; hide on tiles too small to read and in the `/p` preview (which also shows photos only, from the cached index, without scanning).
+- Show the full date taken (e.g. "June 14, 2014"; Arial unless another font is chosen) and place (e.g. "Asheville, NC") when available. Toggle via setting; font size scales with tile size; hide on tiles too small to read and in the `/p` preview (which also has no clock card, and shows photos only, from the cached index, without scanning).
 - Reverse geocoding is offline only, and the dataset is loaded on a background thread at startup, so the first captions may lack a place.
 
 ## Multi-monitor
@@ -143,11 +146,13 @@ All implement `ILayoutEngine`: Initialize(canvas, size, `LayoutServices`), Start
 | `Folders` (list) | `%USERPROFILE%\Pictures` |
 | `IncludeSubfolders` | true |
 | `IncludeVideos` | true |
-| `DisplayStyle` | Wall |
-| `RotateMinutes` (0–240, 0 = never) | 0 (never) |
+| `DisplayStyles` (list; if empty, Wall) | all six |
+| `RotateMinutes` (0–240, 0 = never) | 5 |
 | `ScrollSpeed` (1–10) | 3 |
-| `MosaicFlipSeconds` (1–60) | 4 |
+| `MosaicFlipSeconds` (1–60; also a cascade's first wait) | 4 |
 | `MomentSeconds` (5–120) | 20 |
+| `CascadeLevels` (2–10; ends with 2^n photos: 4 to 1,024) | 5 |
+| `CascadeSpeedUpPercent` (0–50 per level, 0 = a steady pace) | 15 |
 | `Rows` (2–6; wall and mosaic rows on any screen, photo stacks size to match) | 3 |
 | `MaxConcurrentVideos` (-1 = no limit, 0 = stills only, 1–8) | -1 (no limit) |
 | `ShowCaptions` | true |
@@ -160,6 +165,7 @@ All implement `ILayoutEngine`: Initialize(canvas, size, `LayoutServices`), Start
 | `Calendar.CalendarFontPercent`, `AgendaFontPercent`, `DetailFontPercent` (50–200) | 100 |
 | `Calendar.*Color` (background, text, headings, lines, today, outline around today; odd-numbered months get a slightly lighter background, `OddMonthBackground`) | dark theme |
 | `CaptionSizePercent` (50–200) | 100 |
+| `ShowClock` (the clock card, in every style) | true |
 | `OnThisDayBoost` (1–20, 1 = off) | 4 |
 | `OnThisDayWindowDays` (0–31) | 3 |
 | `FavoriteBoost` (1–20) | 3 |

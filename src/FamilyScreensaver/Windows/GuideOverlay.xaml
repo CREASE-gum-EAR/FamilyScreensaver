@@ -60,8 +60,9 @@
                     <!-- ================= Features ================= -->
                     <TextBlock Style="{StaticResource H2}" Text="Features" />
                     <TextBlock Style="{StaticResource Li}" Text="• Shows the photos and videos from your folders (including network and USB drives) as a moving collage, on every screen." />
-                    <TextBlock Style="{StaticResource Li}" Text="• Four display styles: a scrolling collage wall, a shifting mosaic grid, photo stacks, and Time &amp; Place Moments — one outing at a time (the photos taken around one place and time, as with G), titled with where and when, fading to the next. Rotate between them on a timer, or press D to switch." />
+                    <TextBlock Style="{StaticResource Li}" Text="• Six display styles: a scrolling collage wall, a shifting mosaic grid, photo stacks, Time &amp; Place Moments — one outing at a time (the photos taken around one place and time, as with G), with a card saying where and when, fading to the next — and two Splitting Cascades, where photos keep splitting into two, faster and faster (from your whole library, or from one outing). Rotate between them on a timer, or press D to switch." />
                     <TextBlock Style="{StaticResource Li}" Text="• Videos play silently inside their tiles from a random point. Make one full screen to watch it all, with sound, a play button and a scrub bar." />
+                    <TextBlock Style="{StaticResource Li}" Text="• A clock card with the current time and date sits among the photos in every style (Settings › Display turns it off)." />
                     <TextBlock Style="{StaticResource Li}" Text="• Every tile is captioned with the date it was taken and where (&quot;June 14, 2014 · Asheville, NC&quot;), worked out offline from the photo's GPS." />
                     <TextBlock Style="{StaticResource Li}" Text="• Smart picking: no repeats among the last few hundred, related photos spread out, favorites shown more often, and photos from this date in earlier years (&quot;On this day&quot;) boosted." />
                     <TextBlock Style="{StaticResource Li}" Text="• Subsets: only &quot;On this day&quot;, only near home or a saved place (or everywhere but), or just the one outing a photo came from." />
@@ -122,7 +123,7 @@
                         <TextBlock Grid.Row="5" Style="{StaticResource Key}" Text="[ ]  , .  or wheel" />
                         <TextBlock Grid.Row="5" Grid.Column="1" Style="{StaticResource KeyDesc}" Text="Rewind / fast-forward the wall; earlier / later moments; 10 s back / ahead in a full-screen video" />
                         <TextBlock Grid.Row="6" Style="{StaticResource Key}" Text="D" />
-                        <TextBlock Grid.Row="6" Grid.Column="1" Style="{StaticResource KeyDesc}" Text="Next display style (Wall → Mosaic → Photo stacks → Time &amp; Place Moments) until the screensaver closes" />
+                        <TextBlock Grid.Row="6" Grid.Column="1" Style="{StaticResource KeyDesc}" Text="Next display style of the ones ticked in Settings, or of all six if only one is (Wall → Mosaic → Photo stacks → Time &amp; Place Moments → the two Splitting Cascades), until the screensaver closes" />
                         <TextBlock Grid.Row="7" Style="{StaticResource Key}" Text="Q" />
                         <TextBlock Grid.Row="7" Grid.Column="1" Style="{StaticResource KeyDesc}" Text="Keep the screen on for a while (press again for longer, or off)" />
                         <TextBlock Grid.Row="8" Style="{StaticResource Key}" Text="S" />
@@ -151,7 +152,7 @@
                     <TextBlock Style="{StaticResource H2}" Text="Settings" />
                     <TextBlock Style="{StaticResource P}" Text="Press C here, or open Windows' Screen Saver Settings (search Start for &quot;screen saver&quot;) and click the Settings… button. Changes apply the next time the screensaver starts." />
                     <TextBlock Style="{StaticResource Li}" Text="• Photos — add or remove the folders to show; subfolders and videos can be left out. Rescan now picks up new photos straight away (otherwise each start checks for changes)." />
-                    <TextBlock Style="{StaticResource Li}" Text="• Display — style, how often to rotate styles, scroll speed, rows of photos, mosaic and moment timing, the same or different styles on each screen, captions, the font, and the pause timeout." />
+                    <TextBlock Style="{StaticResource Li}" Text="• Display — which styles to show (tick one or more), how often to change between them, scroll speed, rows of photos, mosaic and moment timing, cascade splits and speed-up, the same or different styles on each screen, captions, the clock card, the font, and the pause timeout." />
                     <TextBlock Style="{StaticResource Li}" Text="• Videos — how many may play at once." />
                     <TextBlock Style="{StaticResource Li}" Text="• Selection — how much more often favorites and &quot;On this day&quot; photos come up, and how many days around today count." />
                     <TextBlock Style="{StaticResource Li}" Text="• Places — set home and any other places by town name or map coordinates (Suggest… lists where you've taken the most photos), with a radius in miles. Start with: everything, near or away from home, or around (or everywhere but) any saved place." />

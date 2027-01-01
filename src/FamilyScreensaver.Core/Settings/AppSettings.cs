@@ -1,3 +1,6 @@
+using System.Text.Json.Serialization;
+using FamilyScreensaver.Core.Layouts;
+
 namespace FamilyScreensaver.Core.Settings;
 
 public enum DisplayStyle
@@ -8,11 +11,17 @@ public enum DisplayStyle
     /// <summary>Photo stacks (named Polaroid in settings files from before the rename, so kept as is).</summary>
     Polaroid,
 
-    /// <summary>Cycle through the other styles every <see cref="AppSettings.RotateMinutes"/>.</summary>
+    /// <summary>All of the others in turn. Only in older settings files; now it's <see cref="AppSettings.DisplayStyles"/>.</summary>
     Rotate,
 
     /// <summary>"Time &amp; Place Moments": one moment (the G cluster around a photo) at a time, fading to the next.</summary>
     Moments,
+
+    /// <summary>"Splitting Cascade Random": one photo splits into two, each of those into two, and so on.</summary>
+    CascadeRandom,
+
+    /// <summary>"Splitting Cascade Time &amp; Place Moments": the same, with each round from one moment.</summary>
+    CascadeMoments,
 }
 
 public enum MultiMonitorMode
@@ -32,6 +41,8 @@ public static class SettingLimits
     public const int MosaicFlipSecondsMin = 1, MosaicFlipSecondsMax = 60;
     public const int RowsMin = 2, RowsMax = 6;
     public const int MomentSecondsMin = 5, MomentSecondsMax = 120;
+    public const int CascadeLevelsMin = 2, CascadeLevelsMax = 10;
+    public const int CascadeSpeedUpPercentMin = 0, CascadeSpeedUpPercentMax = 50;
 
     /// <summary><see cref="AppSettings.MaxConcurrentVideos"/>: -1 = no limit, 0 = still frames only.</summary>
     public const int NoVideoLimit = -1, MaxConcurrentVideosMin = 0, MaxConcurrentVideosMax = 8;
@@ -48,7 +59,7 @@ public static class SettingLimits
 /// </summary>
 public sealed class AppSettings
 {
-    /// <summary>2: new defaults for rotation (never), auto-hide (5 s) and monitors (same style).
+    /// <summary>2: new defaults for rotation, auto-hide (5 s) and monitors (same style).
     /// 3: videos play the whole time they're on screen, with no limit on how many by default.
     /// 4: "On this day" window ±3 days.</summary>
     public const int CurrentVersion = 4;
@@ -61,17 +72,31 @@ public sealed class AppSettings
     public bool IncludeSubfolders { get; set; } = true;
     public bool IncludeVideos { get; set; } = true;
 
-    public DisplayStyle DisplayStyle { get; set; } = DisplayStyle.Wall;
-    /// <summary>Minutes between styles when <see cref="DisplayStyle"/> is Rotate; 0 = never rotate.</summary>
-    public int RotateMinutes { get; set; } = 0;
+    /// <summary>The styles to show, one or more, in the order of <see cref="StyleRotation.Cycle"/>.</summary>
+    public List<DisplayStyle> DisplayStyles { get; set; } = StyleRotation.Cycle.ToList();
+
+    /// <summary>The single style in files saved before <see cref="DisplayStyles"/>; <see cref="Upgrade"/> moves it there.</summary>
+    [JsonPropertyName("DisplayStyle"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DisplayStyle? OldDisplayStyle { get; set; }
+
+    /// <summary>Minutes between styles when there's more than one in <see cref="DisplayStyles"/>; 0 = never change.</summary>
+    public int RotateMinutes { get; set; } = 5;
 
     /// <summary>1 (slowest) to 10 (fastest).</summary>
     public int ScrollSpeed { get; set; } = 3;
 
+    /// <summary>Seconds between tile changes in the mosaic, and before the first split of a cascade.</summary>
     public int MosaicFlipSeconds { get; set; } = 4;
 
     /// <summary>"Time &amp; Place Moments": how long each moment stays on screen.</summary>
     public int MomentSeconds { get; set; } = 20;
+
+    /// <summary>"Splitting Cascade": how many times the screen halves; 2 ends with 4 photos, 5 with 32, 10 with 1,024.</summary>
+    public int CascadeLevels { get; set; } = 5;
+
+    /// <summary>"Splitting Cascade": how much shorter the waits between splits get at each level; 0 = a steady pace.
+    /// The first wait is <see cref="MosaicFlipSeconds"/>.</summary>
+    public int CascadeSpeedUpPercent { get; set; } = 15;
 
     /// <summary>
     /// Rows of photos on the wall and the mosaic, whatever the screen's resolution; photo stacks size
@@ -92,6 +117,9 @@ public sealed class AppSettings
 
     /// <summary>Caption text size relative to normal, in percent (captions also scale with the tile).</summary>
     public int CaptionSizePercent { get; set; } = 100;
+
+    /// <summary>Show a card with the current time and date among the photos, in every display style.</summary>
+    public bool ShowClock { get; set; } = true;
 
     /// <summary>Weight multiplier for "on this day" items; 1 turns the boost off.</summary>
     public int OnThisDayBoost { get; set; } = 4;
@@ -129,6 +157,7 @@ public sealed class AppSettings
     {
         var copy = (AppSettings)MemberwiseClone();
         copy.Folders = new List<string>(Folders ?? new List<string>());
+        copy.DisplayStyles = new List<DisplayStyle>(DisplayStyles ?? new List<DisplayStyle>());
         copy.Home = Home?.Clone();
         copy.Places = (Places ?? new List<SavedPlace>()).Select(p => p.Clone()).ToList();
         copy.Calendar = (Calendar ?? new CalendarSettings()).Clone();
@@ -144,7 +173,7 @@ public sealed class AppSettings
         if (Version < 2)
         {
             if (RotateMinutes == 10)
-                RotateMinutes = 0;
+                RotateMinutes = 5;
             if (InteractiveTimeoutSeconds == 60)
                 InteractiveTimeoutSeconds = 5;
             if (MultiMonitorMode == MultiMonitorMode.Independent)
@@ -154,6 +183,11 @@ public sealed class AppSettings
             MaxConcurrentVideos = SettingLimits.NoVideoLimit;
         if (Version < 4 && OnThisDayWindowDays == 7)
             OnThisDayWindowDays = 3;
+        if (OldDisplayStyle is { } style)
+        {
+            DisplayStyles = style == DisplayStyle.Rotate ? StyleRotation.Cycle.ToList() : new List<DisplayStyle> { style };
+            OldDisplayStyle = null;
+        }
         Version = CurrentVersion;
     }
 
@@ -168,8 +202,9 @@ public sealed class AppSettings
         Calendar ??= new CalendarSettings();
         Calendar.Normalize();
 
-        if (!Enum.IsDefined(DisplayStyle))
-            DisplayStyle = DisplayStyle.Wall;
+        DisplayStyles = StyleRotation.Cycle.Where(s => DisplayStyles?.Contains(s) == true).ToList();
+        if (DisplayStyles.Count == 0)
+            DisplayStyles.Add(DisplayStyle.Wall);
         if (!Enum.IsDefined(MultiMonitorMode))
             MultiMonitorMode = MultiMonitorMode.SameStyle;
 
@@ -178,6 +213,8 @@ public sealed class AppSettings
         MosaicFlipSeconds = Math.Clamp(MosaicFlipSeconds, SettingLimits.MosaicFlipSecondsMin, SettingLimits.MosaicFlipSecondsMax);
         Rows = Math.Clamp(Rows, SettingLimits.RowsMin, SettingLimits.RowsMax);
         MomentSeconds = Math.Clamp(MomentSeconds, SettingLimits.MomentSecondsMin, SettingLimits.MomentSecondsMax);
+        CascadeLevels = Math.Clamp(CascadeLevels, SettingLimits.CascadeLevelsMin, SettingLimits.CascadeLevelsMax);
+        CascadeSpeedUpPercent = Math.Clamp(CascadeSpeedUpPercent, SettingLimits.CascadeSpeedUpPercentMin, SettingLimits.CascadeSpeedUpPercentMax);
 
         MaxConcurrentVideos = MaxConcurrentVideos < 0
             ? SettingLimits.NoVideoLimit

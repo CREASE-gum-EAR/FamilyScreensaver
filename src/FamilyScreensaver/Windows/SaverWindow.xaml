@@ -257,7 +257,7 @@
                     <TextBlock Grid.Row="3" Style="{StaticResource KeyText}" Text="M" />
                     <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource ActionText}" Text="Sound on / off for the selected video (plays to the end)" TextWrapping="Wrap" />
                     <TextBlock Grid.Row="4" Style="{StaticResource KeyText}" Text="D" />
-                    <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource ActionText}" Text="Switch display style (Wall / Mosaic / Photo stacks / Time &amp; Place Moments)" TextWrapping="Wrap" />
+                    <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource ActionText}" Text="Switch display style (Wall / Mosaic / Photo stacks / Time &amp; Place Moments / Splitting Cascades)" TextWrapping="Wrap" />
                     <TextBlock Grid.Row="5" Style="{StaticResource KeyText}">
                         <Run Text="[  ]  or  ,  ." /><LineBreak /><Run Text="or wheel" FontWeight="Normal" />
                     </TextBlock>

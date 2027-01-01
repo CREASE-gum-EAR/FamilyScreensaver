@@ -27,10 +27,16 @@ internal sealed partial class CalendarView
         footer.SetValue(TextBlock.FontFamilyProperty, GetValue(TextBlock.FontFamilyProperty));
         footer.Measure(new Size(size.Width, double.PositiveInfinity));
         pane.Child = new Grid { Children = { list, footer } };
+        var clock = new Viewbox // as wide as the agenda at most
+        {
+            Child = TimeNow(state, font * 2.6), StretchDirection = StretchDirection.DownOnly, Height = font * 3.3,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        list.Children.Add(clock);
         TextBlock heading = Title(state.AgendaOffset < 0 ? "Earlier" : "Coming up", font * 1.35, active);
         heading.Height = font * 2.1;
         list.Children.Add(heading);
-        double left = size.Height - font * 2.1 - footer.DesiredSize.Height - font * 0.5;
+        double left = size.Height - clock.Height - font * 2.1 - footer.DesiredSize.Height - font * 0.5;
 
         (IReadOnlyList<CalendarItem> items, int now) = CalendarPages.Agenda(state.Snapshot.Items, state.Now);
         DateOnly today = DateOnly.FromDateTime(state.Now);

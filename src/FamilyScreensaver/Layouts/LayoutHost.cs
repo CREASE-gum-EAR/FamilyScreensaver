@@ -120,6 +120,8 @@ internal sealed class LayoutHost : IDisposable
         DisplayStyle.Mosaic => new MosaicGridLayout(),
         DisplayStyle.Polaroid => new PhotoStackLayout(),
         DisplayStyle.Moments => new MomentsLayout(),
+        DisplayStyle.CascadeRandom => new CascadeLayout(moments: false),
+        DisplayStyle.CascadeMoments => new CascadeLayout(moments: true),
         _ => new CollageWallLayout(),
     };
 }

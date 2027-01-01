@@ -533,7 +533,7 @@ internal sealed class InteractiveController : IDisposable
             ToastAll(result.Message);
     }
 
-    /// <summary>D: Wall → Mosaic → Photo stacks → Time &amp; Place Moments on every screen (or just the one under the mouse).</summary>
+    /// <summary>D: Wall → Mosaic → Photo stacks → Time &amp; Place Moments → the two Splitting Cascades on every screen (or just the one under the mouse).</summary>
     private void NextStyle()
     {
         foreach (FullScreenViewer viewer in _viewers.Values)
@@ -546,6 +546,8 @@ internal sealed class InteractiveController : IDisposable
             DisplayStyle.Mosaic => "Mosaic",
             DisplayStyle.Polaroid => "Photo stacks",
             DisplayStyle.Moments => "Time & Place Moments",
+            DisplayStyle.CascadeRandom => "Splitting Cascade Random",
+            DisplayStyle.CascadeMoments => "Splitting Cascade Time & Place Moments",
             _ => style.ToString(),
         };
         foreach (SaverWindow window in changed)

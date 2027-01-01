@@ -11,6 +11,26 @@ public sealed record Choice<T>(T Value, string Label);
 /// <summary>One "Start with" option; <see cref="Place"/> is set for the around / not-around choices.</summary>
 public sealed record StartChoice(StartLocationView View, PlaceEntry? Place, string Label);
 
+/// <summary>A display style and whether it's ticked.</summary>
+public sealed class StyleEntry(DisplayStyle style, string label)
+{
+    private bool _isChosen;
+
+    public DisplayStyle Style { get; } = style;
+    public string Label { get; } = label;
+    public bool IsChosen
+    {
+        get => _isChosen;
+        set
+        {
+            _isChosen = value;
+            Changed?.Invoke();
+        }
+    }
+
+    public event Action? Changed;
+}
+
 /// <summary>A folder in the settings list; checks in the background whether it is reachable.</summary>
 public sealed class FolderEntry : INotifyPropertyChanged
 {
@@ -54,6 +74,9 @@ public sealed class SettingsViewModel
             new[] { PlaceEntry.ForHome(Settings.Home) }.Concat(Settings.Places.Select(PlaceEntry.ForPlace)));
 
         Calendars = new ObservableCollection<CalendarEntry>(Settings.Calendar.Sources.Select(s => new CalendarEntry(s)));
+
+        foreach (StyleEntry entry in Styles)
+            entry.IsChosen = Settings.DisplayStyles.Contains(entry.Style);
 
         RefreshStartChoices();
         SelectedStart = StartChoices.FirstOrDefault(c => c.View == Settings.StartLocation &&
@@ -118,13 +141,14 @@ public sealed class SettingsViewModel
 
     public ObservableCollection<FolderEntry> Folders { get; }
 
-    public static IReadOnlyList<Choice<DisplayStyle>> DisplayStyles { get; } = new[]
+    public IReadOnlyList<StyleEntry> Styles { get; } = new[]
     {
-        new Choice<DisplayStyle>(DisplayStyle.Wall, "Scrolling collage wall"),
-        new Choice<DisplayStyle>(DisplayStyle.Mosaic, "Shifting mosaic grid"),
-        new Choice<DisplayStyle>(DisplayStyle.Polaroid, "Photo stacks"),
-        new Choice<DisplayStyle>(DisplayStyle.Moments, "Time & Place Moments"),
-        new Choice<DisplayStyle>(DisplayStyle.Rotate, "Rotate between all styles"),
+        new StyleEntry(DisplayStyle.Wall, "Scrolling collage wall"),
+        new StyleEntry(DisplayStyle.Mosaic, "Shifting mosaic grid"),
+        new StyleEntry(DisplayStyle.Polaroid, "Photo stacks"),
+        new StyleEntry(DisplayStyle.Moments, "Time & Place Moments"),
+        new StyleEntry(DisplayStyle.CascadeRandom, "Splitting Cascade Random"),
+        new StyleEntry(DisplayStyle.CascadeMoments, "Splitting Cascade Time & Place Moments"),
     };
 
     public static IReadOnlyList<Choice<MultiMonitorMode>> MultiMonitorModes { get; } = new[]
@@ -181,6 +205,7 @@ public sealed class SettingsViewModel
     {
         AppSettings result = Settings.Clone();
         result.Folders = Folders.Select(f => f.Path).ToList();
+        result.DisplayStyles = Styles.Where(s => s.IsChosen).Select(s => s.Style).ToList();
         result.Home = Places.First(p => p.IsHome).ToSavedPlace();
         result.Places = Places.Where(p => !p.IsHome && !string.IsNullOrWhiteSpace(p.Name))
                               .Select(p => p.ToSavedPlace())

@@ -1,4 +1,5 @@
-﻿using FamilyScreensaver.Core.Settings;
+﻿using FamilyScreensaver.Core.Layouts;
+using FamilyScreensaver.Core.Settings;
 
 namespace FamilyScreensaver.Tests;
 
@@ -11,8 +12,8 @@ public class AppSettingsTests
         Assert.Equal(new[] { AppSettings.DefaultPicturesFolder() }, s.Folders);
         Assert.True(s.IncludeSubfolders);
         Assert.True(s.IncludeVideos);
-        Assert.Equal(DisplayStyle.Wall, s.DisplayStyle);
-        Assert.Equal(0, s.RotateMinutes); // never
+        Assert.Equal(StyleRotation.Cycle, s.DisplayStyles);
+        Assert.Equal(5, s.RotateMinutes);
         Assert.Equal(3, s.ScrollSpeed);
         Assert.Equal(4, s.MosaicFlipSeconds);
         Assert.Equal(3, s.Rows);
@@ -25,6 +26,7 @@ public class AppSettingsTests
         Assert.Equal(MultiMonitorMode.SameStyle, s.MultiMonitorMode);
         Assert.Equal("", s.CaptionFont);
         Assert.Equal(100, s.CaptionSizePercent);
+        Assert.True(s.ShowClock);
     }
 
     [Fact]
@@ -32,7 +34,7 @@ public class AppSettingsTests
     {
         var old = new AppSettings { Version = 1, RotateMinutes = 10, InteractiveTimeoutSeconds = 60, MultiMonitorMode = MultiMonitorMode.Independent };
         old.Upgrade();
-        Assert.Equal(0, old.RotateMinutes);
+        Assert.Equal(5, old.RotateMinutes);
         Assert.Equal(5, old.InteractiveTimeoutSeconds);
         Assert.Equal(MultiMonitorMode.SameStyle, old.MultiMonitorMode);
         Assert.Equal(AppSettings.CurrentVersion, old.Version);
@@ -95,9 +97,9 @@ public class AppSettingsTests
     [Fact]
     public void Normalize_ResetsUndefinedEnums()
     {
-        var s = new AppSettings { DisplayStyle = (DisplayStyle)42, MultiMonitorMode = (MultiMonitorMode)7 };
+        var s = new AppSettings { DisplayStyles = new() { (DisplayStyle)42, DisplayStyle.Rotate }, MultiMonitorMode = (MultiMonitorMode)7 };
         s.Normalize();
-        Assert.Equal(DisplayStyle.Wall, s.DisplayStyle);
+        Assert.Equal(new[] { DisplayStyle.Wall }, s.DisplayStyles);
         Assert.Equal(MultiMonitorMode.SameStyle, s.MultiMonitorMode);
     }
 

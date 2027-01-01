@@ -13,10 +13,15 @@ namespace FamilyScreensaver.Layouts;
 /// <summary>
 /// Photo stacks: photos at their own shape, captioned like the other styles, drop one at a time onto a
 /// dark backdrop, tilted slightly and casting a shadow. Their size follows the Rows setting (one row's
-/// height). When the pile gets too big, the oldest slides off.
+/// height). They land where the most backdrop shows, quickly at first until the screen is covered. When the
+/// pile gets too big, an older one slides off. With <c>ShowClock</c> on, a small clock card lies on top of the
+/// pile and is dealt again, somewhere else, every few photos.
 /// </summary>
 internal sealed class PhotoStackLayout : ILayoutEngine
 {
+    private const double ClockScale = 0.6;      // the clock card's height, compared with a photo's
+    private const double CoveredShare = 0.03;   // covered once less than this much backdrop shows
+    private static readonly TimeSpan FillInterval = TimeSpan.FromMilliseconds(500);
     private static readonly Duration DropDuration = new(TimeSpan.FromMilliseconds(750));
     private static readonly Duration RemoveDuration = new(TimeSpan.FromMilliseconds(1100));
 
@@ -24,7 +29,7 @@ internal sealed class PhotoStackLayout : ILayoutEngine
     private readonly List<Photo> _pile = new();
     private readonly List<(double X, double Y)> _recentCenters = new();
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Background);
-    private DispatcherTimer? _firstTimer;
+    private DispatcherTimer? _fillTimer;
     private Canvas? _canvas;
     private LayoutServices? _services;
     private DecodeAheadQueue? _queue;
@@ -32,6 +37,9 @@ internal sealed class PhotoStackLayout : ILayoutEngine
     private double _photoHeight;
     private int _maxPile;
     private int _zIndex;
+    private FrameworkElement? _clock;
+    private (double X, double Y) _clockCenter;
+    private int _photosSinceClock;
     private bool _paused;
 
     public bool HasContent => _pile.Count > 0;
@@ -62,22 +70,25 @@ internal sealed class PhotoStackLayout : ILayoutEngine
         if (_queue is null)
             return;
         _queue.Start();
-        _timer.Start();
-        // Get the first photo down quickly instead of waiting a whole interval.
-        _firstTimer?.Stop();
-        var first = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(300) };
-        _firstTimer = first;
-        first.Tick += (_, _) =>
+        // Deal quickly until the backdrop is covered, then at the usual pace.
+        _fillTimer?.Stop();
+        var fill = new DispatcherTimer(DispatcherPriority.Background) { Interval = FillInterval };
+        _fillTimer = fill;
+        fill.Tick += (_, _) =>
         {
-            if (TryDrop() || _queue is null)
-            {
-                first.Stop();
-                if (_firstTimer == first)
-                    _firstTimer = null;
-            }
+            if (!TryDrop())
+                return;
+            if (_pile.Count < _maxPile && StackPlacement.BareShare(_size.Width, _size.Height, Placed()) >= CoveredShare)
+                return;
+            fill.Stop();
+            _fillTimer = null;
+            _photosSinceClock = 0;
+            _timer.Start();
         };
-        first.Start();
+        fill.Start();
     }
+
+    private List<StackPhoto> Placed() => _pile.Select(p => p.Placed).ToList();
 
     public void Pause() => _paused = true;
 
@@ -85,8 +96,8 @@ internal sealed class PhotoStackLayout : ILayoutEngine
 
     public void Stop()
     {
-        _firstTimer?.Stop();
-        _firstTimer = null;
+        _fillTimer?.Stop();
+        _fillTimer = null;
         _timer.Stop();
         _queue?.Dispose();
         _queue = null;
@@ -97,6 +108,9 @@ internal sealed class PhotoStackLayout : ILayoutEngine
             _canvas?.Children.Remove(photo.Element);
         }
         _pile.Clear();
+        if (_clock is not null)
+            _canvas?.Children.Remove(_clock);
+        _clock = null;
         if (_canvas is not null)
             _canvas.Background = null;
     }
@@ -110,22 +124,66 @@ internal sealed class PhotoStackLayout : ILayoutEngine
     private bool TryDrop()
     {
         // While paused, only an empty screen gets a photo (e.g. right after "On this day" was switched on).
-        if ((_paused && _pile.Count > 0) || _canvas is null || _queue is null || !_queue.TryTake(out LoadedMedia? media) || media is null)
+        if ((_paused && _pile.Count > 0) || _canvas is null || _queue is null)
+            return false;
+        bool clockDue = _clock is null || (_fillTimer is null && _photosSinceClock >= Math.Max(4, _maxPile / 3));
+        if (_services!.Settings.ShowClock && _pile.Count > 0 && clockDue)
+        {
+            DropClock();
+            return true;
+        }
+        if (!_queue.TryTake(out LoadedMedia? media) || media is null)
             return false;
 
         double aspect = media.Image.PixelHeight > 0 ? (double)media.Image.PixelWidth / media.Image.PixelHeight : 1.5;
         (double width, double height) = StackPlacement.PhotoSize(aspect, _photoHeight, _size.Width);
 
-        StackDrop drop = StackPlacement.Choose(_size.Width, _size.Height, width, height, _recentCenters, _random);
+        // One goes first, so the new photo can cover whatever that uncovers.
+        while (_pile.Count >= _maxPile)
+            RemoveAt(StackPlacement.ChooseRemoval(_size.Width, _size.Height, Placed()));
+
+        FrameworkElement element = BuildPhoto(media, width, height, out Grid photoHost);
+        StackDrop drop = Drop(element, width, height, ++_zIndex, Placed());
+        _photosSinceClock++;
+
+        VideoTile? video = media.Item.Kind == MediaKind.Video ? _services!.Videos.Show(media.Item, photoHost) : null;
+        _pile.Add(new Photo(media, element, video, new StackPhoto(drop.CenterX, drop.CenterY, width, height, drop.Angle)));
+        return true;
+    }
+
+    /// <summary>Deals a clock card onto the pile; the old one slides off. Later photos land under it.</summary>
+    private void DropClock()
+    {
+        if (_clock is not null)
+            SlideOff(_clock);
+        (double width, double height) = StackPlacement.PhotoSize(TextCards.ClockAspect, _photoHeight * ClockScale, _size.Width);
+        _clock = new Border
+        {
+            Width = width,
+            Height = height,
+            Child = TextCards.Clock(width, height, _services!),
+            Effect = Shadow,
+            CacheMode = new BitmapCache { RenderAtScale = 1 },
+            IsHitTestVisible = false,
+        };
+        StackDrop drop = Drop(_clock, width, height, int.MaxValue, pile: null);
+        _clockCenter = (drop.CenterX, drop.CenterY);
+        _photosSinceClock = 0;
+    }
+
+    /// <summary>Drops a photo or card where it covers the most backdrop (if <paramref name="pile"/> is given), away from the latest drops and the clock.</summary>
+    private StackDrop Drop(FrameworkElement element, double width, double height, int zIndex, List<StackPhoto>? pile)
+    {
+        IReadOnlyList<(double X, double Y)> avoid = _clock is null ? _recentCenters : _recentCenters.Append(_clockCenter).ToList();
+        StackDrop drop = StackPlacement.Choose(_size.Width, _size.Height, width, height, avoid, _random, pile);
         _recentCenters.Add((drop.CenterX, drop.CenterY));
         if (_recentCenters.Count > 6)
             _recentCenters.RemoveAt(0);
 
-        FrameworkElement element = BuildPhoto(media, width, height, out Grid photoHost);
         Canvas.SetLeft(element, drop.CenterX - width / 2);
         Canvas.SetTop(element, drop.CenterY - height / 2);
-        Panel.SetZIndex(element, ++_zIndex);
-        _canvas.Children.Add(element);
+        Panel.SetZIndex(element, zIndex);
+        _canvas!.Children.Add(element);
 
         var rotate = new RotateTransform(drop.Angle + (_random.NextDouble() * 16 - 8));
         var scale = new ScaleTransform(1.35, 1.35);
@@ -141,12 +199,7 @@ internal sealed class PhotoStackLayout : ILayoutEngine
         scale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(1, DropDuration) { EasingFunction = ease });
         rotate.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(drop.Angle, DropDuration) { EasingFunction = ease });
         translate.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, DropDuration) { EasingFunction = ease });
-
-        VideoTile? video = media.Item.Kind == MediaKind.Video ? _services!.Videos.Show(media.Item, photoHost) : null;
-        _pile.Add(new Photo(media, element, video));
-        while (_pile.Count > _maxPile)
-            RemoveAt(0);
-        return true;
+        return drop;
     }
 
     public bool Scrub(double screens) => false;
@@ -160,19 +213,23 @@ internal sealed class PhotoStackLayout : ILayoutEngine
 
     private void RemoveAt(int index)
     {
-        Photo oldest = _pile[index];
+        Photo photo = _pile[index];
         _pile.RemoveAt(index);
-        _services?.Videos.Release(oldest.Video);
-        _services?.Picker.Release(oldest.Media.Item);
+        _services?.Videos.Release(photo.Video);
+        _services?.Picker.Release(photo.Media.Item);
+        SlideOff(photo.Element);
+    }
 
-        // Slide off downward while fading.
-        var group = (TransformGroup)oldest.Element.RenderTransform;
+    /// <summary>Slides a photo or card off downward while fading, then removes it.</summary>
+    private void SlideOff(FrameworkElement element)
+    {
+        var group = (TransformGroup)element.RenderTransform;
         var translate = (TranslateTransform)group.Children[2];
         var ease = new QuadraticEase { EasingMode = EasingMode.EaseIn };
         translate.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(_size.Height * 0.12, RemoveDuration) { EasingFunction = ease });
         var fade = new DoubleAnimation(0, RemoveDuration) { EasingFunction = ease };
-        fade.Completed += (_, _) => _canvas?.Children.Remove(oldest.Element);
-        oldest.Element.BeginAnimation(UIElement.OpacityProperty, fade);
+        fade.Completed += (_, _) => _canvas?.Children.Remove(element);
+        element.BeginAnimation(UIElement.OpacityProperty, fade);
     }
 
     /// <summary>The photo with its caption on it (like the other styles), and a shadow under it.</summary>
@@ -211,5 +268,5 @@ internal sealed class PhotoStackLayout : ILayoutEngine
         Color = Colors.Black,
     });
 
-    private sealed record Photo(LoadedMedia Media, FrameworkElement Element, VideoTile? Video);
+    private sealed record Photo(LoadedMedia Media, FrameworkElement Element, VideoTile? Video, StackPhoto Placed);
 }

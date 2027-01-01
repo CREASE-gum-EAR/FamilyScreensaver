@@ -28,7 +28,7 @@ public static class MosaicGrid
     /// <summary>
     /// Cells column by column, with <paramref name="gap"/> between cells and around the edge. With two or
     /// more rows, every other column (starting at a random one) gets a portrait cell at a random height;
-    /// with five or more rows those columns may get two.
+    /// with five or more rows those columns may get two. There is always a landscape cell (the clock needs one).
     /// </summary>
     public static IReadOnlyList<CellRect> Cells(double width, double height, double gap, int rows, Random? random = null)
     {
@@ -44,7 +44,7 @@ public static class MosaicGrid
         {
             double x = gap + c * (cellWidth + gap);
             bool[] portraitStarts = new bool[rows];
-            if (rows >= 2 && c % 2 == parity)
+            if (rows >= 2 && c % 2 == parity && !(rows == 2 && columns == 1))
             {
                 int portraits = rows >= 5 && random.Next(2) == 0 ? 2 : 1;
                 PlacePortraits(portraitStarts, portraits, previousStart, random);

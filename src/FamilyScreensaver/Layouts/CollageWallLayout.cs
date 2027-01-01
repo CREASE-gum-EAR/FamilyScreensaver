@@ -25,6 +25,7 @@ internal sealed class CollageWallLayout : ILayoutEngine
     private static readonly Duration FadeInDuration = new(TimeSpan.FromMilliseconds(700));
 
     private readonly List<WallTile> _tiles = new();
+    private readonly List<ClockTile> _clocks = new();
     private readonly List<WallTile> _videosToStart = new();
     private readonly TranslateTransform _scroll = new();
     private readonly Canvas _content = new();
@@ -86,6 +87,7 @@ internal sealed class CollageWallLayout : ILayoutEngine
             _services?.Picker.Release(tile.Media.Item);
         }
         _tiles.Clear();
+        _clocks.Clear();
         _videosToStart.Clear();
         _content.Children.Clear();
         _canvas?.Children.Remove(_content);
@@ -188,6 +190,8 @@ internal sealed class CollageWallLayout : ILayoutEngine
         leftmost.Fill(double.MaxValue);
         foreach (WallTile tile in _tiles)
             leftmost[tile.Lane] = Math.Min(leftmost[tile.Lane], tile.X);
+        foreach (ClockTile clock in _clocks)
+            leftmost[clock.Lane] = Math.Min(leftmost[clock.Lane], clock.X);
 
         double limit = double.MinValue;
         foreach (double x in leftmost)
@@ -224,7 +228,14 @@ internal sealed class CollageWallLayout : ILayoutEngine
     private void AddTileIfNeeded()
     {
         int lane = _model!.LaneNeedingTile(lookAhead: _model.LaneHeight * 2);
-        if (lane < 0 || !_queue!.TryTake(out LoadedMedia? media) || media is null)
+        if (lane < 0)
+            return;
+        if (_services!.Settings.ShowClock && _tiles.Count > 0 && _model.CardDue(lane))
+        {
+            AddClock(lane);
+            return;
+        }
+        if (!_queue!.TryTake(out LoadedMedia? media) || media is null)
             return;
 
         double aspect = media.Image.PixelHeight > 0 ? (double)media.Image.PixelWidth / media.Image.PixelHeight : 1.5;
@@ -232,14 +243,29 @@ internal sealed class CollageWallLayout : ILayoutEngine
         double height = _model.LaneHeight;
         double x = _model.Place(lane, width);
 
-        Grid element = TileVisual.Create(media.Item, media.Image, width, height, _services!);
-        Canvas.SetLeft(element, x);
-        Canvas.SetTop(element, _model.LaneTop(lane));
-        _content.Children.Add(element);
+        Grid element = TileVisual.Create(media.Item, media.Image, width, height, _services);
+        AddElement(element, x, width, lane);
         var tile = new WallTile(media, element, x, width, lane);
         _tiles.Add(tile);
         if (media.Item.Kind == MediaKind.Video)
             _videosToStart.Add(tile); // starts playing once it scrolls into view
+    }
+
+    /// <summary>A card with the time now, scrolling past like a photo.</summary>
+    private void AddClock(int lane)
+    {
+        double width = _model!.TileWidth(TextCards.ClockAspect);
+        double x = _model.PlaceCard(lane, width);
+        FrameworkElement element = TextCards.Clock(width, _model.LaneHeight, _services!);
+        AddElement(element, x, width, lane);
+        _clocks.Add(new ClockTile(element, width, lane) { X = x });
+    }
+
+    private void AddElement(FrameworkElement element, double x, double width, int lane)
+    {
+        Canvas.SetLeft(element, x);
+        Canvas.SetTop(element, _model!.LaneTop(lane));
+        _content.Children.Add(element);
 
         // Tiles that appear on screen (during the initial fill) fade in; ones added off screen don't need to.
         if (_model.IsVisible(x, width))
@@ -258,6 +284,12 @@ internal sealed class CollageWallLayout : ILayoutEngine
     {
         // Keep about a screen's worth of tiles that have scrolled off, so the user can rewind to them.
         double keepFrom = _model!.Offset - _model.ViewportWidth * HistoryScreens;
+
+        if (_clocks.Count > 0 && _clocks[0].X + _clocks[0].Width < keepFrom)
+        {
+            _content.Children.Remove(_clocks[0].Element);
+            _clocks.RemoveAt(0);
+        }
 
         // Tiles are added in order, but lanes interleave; check the oldest few each frame.
         for (int i = 0; i < _tiles.Count && i < 8; i++)
@@ -284,6 +316,11 @@ internal sealed class CollageWallLayout : ILayoutEngine
             WallTile tile = _tiles[i];
             tile.X -= amount;
             Canvas.SetLeft(tile.Element, tile.X);
+        }
+        foreach (ClockTile clock in _clocks)
+        {
+            clock.X -= amount;
+            Canvas.SetLeft(clock.Element, clock.X);
         }
         _scroll.X = -_model.Offset;
     }
@@ -318,6 +355,14 @@ internal sealed class CollageWallLayout : ILayoutEngine
                 _services?.Picker.Release(tile.Media.Item);
         };
         tile.Element.BeginAnimation(UIElement.OpacityProperty, fade);
+    }
+
+    private sealed class ClockTile(FrameworkElement element, double width, int lane)
+    {
+        public FrameworkElement Element { get; } = element;
+        public double X { get; set; }
+        public double Width { get; } = width;
+        public int Lane { get; } = lane;
     }
 
     private sealed class WallTile(LoadedMedia media, Grid element, double x, double width, int lane)

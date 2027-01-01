@@ -64,7 +64,7 @@ internal sealed partial class CalendarView : Grid
         Width = screen.Width / scale;
         Height = screen.Height / scale;
 
-        // The color key and the hints are at the bottom of the agenda; without one, below the calendar.
+        // The time is at the top of the agenda, the color key and the hints at its bottom; without one, below the calendar.
         double footerHeight = _settings.ShowAgenda ? 0 : 34;
         var area = new Size(Width - Edge * 2, Height - Edge * 2 - footerHeight);
         var panes = new Grid { Margin = new Thickness(Edge, Edge, Edge, 0), Width = area.Width, Height = area.Height, VerticalAlignment = VerticalAlignment.Top };
@@ -104,9 +104,14 @@ internal sealed partial class CalendarView : Grid
             FrameworkElement footer = state.Interactive ? Hint(state, false, 18) : Legend(state.Snapshot, 17);
             footer.HorizontalAlignment = state.Interactive ? HorizontalAlignment.Center : HorizontalAlignment.Left;
             footer.Height = footerHeight;
-            footer.Margin = new Thickness(Edge, 0, Edge, 8);
+            footer.Margin = new Thickness(Edge, 0, Edge + 140, 8); // clear of the time
             footer.VerticalAlignment = VerticalAlignment.Bottom;
             Children.Add(footer);
+            TextBlock time = TimeNow(state, 26);
+            time.HorizontalAlignment = HorizontalAlignment.Right;
+            time.VerticalAlignment = VerticalAlignment.Bottom;
+            time.Margin = new Thickness(0, 0, Edge, 5);
+            Children.Add(time);
         }
 
         if (state.Open is { } open)
@@ -173,6 +178,10 @@ internal sealed partial class CalendarView : Grid
     }
 
     // ---------- Shared pieces ----------
+
+    /// <summary>The time now. The view is drawn again every minute.</summary>
+    private TextBlock TimeNow(CalendarViewState state, double size) =>
+        Text(state.Now.ToString("t", CultureInfo.CurrentCulture), size, _text, bold: true);
 
     private Brush MonthBackground(DateOnly day) => day.Month % 2 == 1 ? _oddMonth : _background;
 
