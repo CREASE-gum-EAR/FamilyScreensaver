@@ -221,20 +221,33 @@ public sealed class MediaIndexer
         int saveVersion = cacheStale ? _cachedReaderVersion : _reader.Version;
 
         // 3. Read metadata for new/changed files.
+        // Maintain an incremental index dictionary so periodic flushes only touch newly read items
+        // instead of re-filtering the full library against every item read so far.
+        var working = new Dictionary<string, MediaItem>(baseItems.Length + toRead.Count, StringComparer.OrdinalIgnoreCase);
+        foreach (MediaItem item in baseItems)
+            working[item.Path] = item;
+
         int read = 0, unreadable = 0, metadataErrors = 0;
         long lastPublish = stopwatch.ElapsedMilliseconds, lastSave = stopwatch.ElapsedMilliseconds;
         var flushGate = new object();
         bool cancelled = false;
 
-        void Flush(bool save)
+        void Flush(bool save, bool forcePublish = false)
         {
             lock (flushGate)
             {
-                // Other threads keep adding to `fresh`; take one atomic copy and use only that.
-                MediaItem[] freshItems = fresh.ToArray();
-                var readPaths = new HashSet<string>(freshItems.Select(i => i.Path), StringComparer.OrdinalIgnoreCase);
-                MediaItem[] snapshot = baseItems.Where(i => !readPaths.Contains(i.Path)).Concat(freshItems).ToArray();
-                Publish(snapshot);
+                bool changed = false;
+                while (fresh.TryDequeue(out MediaItem? item))
+                {
+                    working[item.Path] = item;
+                    changed = true;
+                }
+                if (!changed && !save && !forcePublish)
+                    return;
+
+                MediaItem[] snapshot = changed || forcePublish ? working.Values.ToArray() : Items as MediaItem[] ?? working.Values.ToArray();
+                if (changed || forcePublish)
+                    Publish(snapshot);
                 if (save)
                     TrySave(snapshot, saveVersion);
             }

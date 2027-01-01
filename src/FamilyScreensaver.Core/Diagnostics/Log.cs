@@ -1,10 +1,11 @@
 using System.Globalization;
+using System.Text;
 
 namespace FamilyScreensaver.Core.Diagnostics;
 
 /// <summary>
-/// Minimal thread-safe append-only file log. Logging must never throw: a crashing screensaver is
-/// worse than a missing log line.
+/// Minimal thread-safe append-only file log with size-based rotation. Logging must never throw: a
+/// crashing screensaver is worse than a missing log line.
 /// </summary>
 public static class Log
 {
@@ -12,6 +13,9 @@ public static class Log
 
     /// <summary>Absolute path of the log file; when null, logging is a no-op.</summary>
     public static string? FilePath { get; set; }
+
+    /// <summary>When the log exceeds this size, it is moved to <c>.old</c> (replacing any previous copy).</summary>
+    public static long MaxFileBytes { get; set; } = 5 * 1024 * 1024;
 
     public static void Info(string message) => Write("INFO", message, null);
 
@@ -23,7 +27,7 @@ public static class Log
     public static string ReadTail(int maxChars = 200_000)
     {
         string? path = FilePath;
-        if (path is null)
+        if (path is null || maxChars <= 0)
             return string.Empty;
 
         try
@@ -32,7 +36,36 @@ public static class Log
             {
                 if (!File.Exists(path))
                     return string.Empty;
-                string text = File.ReadAllText(path);
+
+                using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                long length = stream.Length;
+                if (length == 0)
+                    return string.Empty;
+
+                // Read at most 4 bytes per char (max UTF-8 width) plus a tiny margin, instead of loading the whole file.
+                long maxBytes = Math.Min(length, (long)maxChars * 4 + 4);
+                long offset = length - maxBytes;
+                stream.Seek(offset, SeekOrigin.Begin);
+
+                var buffer = new byte[maxBytes];
+                int read = 0;
+                while (read < buffer.Length)
+                {
+                    int n = stream.Read(buffer, read, buffer.Length - read);
+                    if (n == 0)
+                        break;
+                    read += n;
+                }
+
+                int start = 0;
+                // Skip UTF-8 continuation bytes when starting mid-file so the first character isn't garbled.
+                if (offset > 0)
+                {
+                    while (start < read && (buffer[start] & 0b1100_0000) == 0b1000_0000)
+                        start++;
+                }
+
+                string text = Encoding.UTF8.GetString(buffer, start, read - start);
                 return text.Length <= maxChars ? text : text[^maxChars..];
             }
         }
@@ -42,7 +75,7 @@ public static class Log
         }
     }
 
-    /// <summary>Empties the log file. Returns false if it could not be cleared.</summary>
+    /// <summary>Empties the log file (and removes any rotated backup). Returns false if it could not be cleared.</summary>
     public static bool Clear()
     {
         string? path = FilePath;
@@ -55,6 +88,9 @@ public static class Log
             {
                 if (File.Exists(path))
                     File.WriteAllText(path, string.Empty);
+                string backup = BackupPath(path);
+                if (File.Exists(backup))
+                    File.Delete(backup);
             }
             return true;
         }
@@ -62,6 +98,17 @@ public static class Log
         {
             return false;
         }
+    }
+
+    private static string BackupPath(string path) => path + ".old";
+
+    private static void RotateIfNeeded(string path)
+    {
+        long max = MaxFileBytes;
+        if (max <= 0 || !File.Exists(path))
+            return;
+        if (new FileInfo(path).Length >= max)
+            File.Move(path, BackupPath(path), overwrite: true);
     }
 
     private static void Write(string level, string message, Exception? exception)
@@ -80,6 +127,7 @@ public static class Log
             lock (Gate)
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                RotateIfNeeded(path);
                 File.AppendAllText(path, line + Environment.NewLine);
             }
         }

@@ -184,16 +184,28 @@ public sealed class MediaPicker
     /// <summary>Replaces the library (e.g. when the indexer publishes a new snapshot).</summary>
     public void SetItems(IReadOnlyList<MediaItem> items)
     {
-        MediaItem[] sorted = items
-            .OrderBy(i => i.Taken)
-            .ThenBy(i => i.Path, StringComparer.OrdinalIgnoreCase)
-            .ToArray();
+        MediaItem[] sorted = IsSorted(items)
+            ? items.ToArray()
+            : items.OrderBy(i => i.Taken)
+                   .ThenBy(i => i.Path, StringComparer.OrdinalIgnoreCase)
+                   .ToArray();
 
         lock (_gate)
         {
             _items = sorted;
             _dirty = true;
         }
+    }
+
+    private static bool IsSorted(IReadOnlyList<MediaItem> items)
+    {
+        for (int i = 1; i < items.Count; i++)
+        {
+            int byDate = items[i - 1].Taken.CompareTo(items[i].Taken);
+            if (byDate > 0 || (byDate == 0 && string.Compare(items[i - 1].Path, items[i].Path, StringComparison.OrdinalIgnoreCase) > 0))
+                return false;
+        }
+        return true;
     }
 
     private bool IsOffline(string path)
