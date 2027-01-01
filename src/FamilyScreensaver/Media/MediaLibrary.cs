@@ -36,6 +36,8 @@ internal sealed class MediaLibrary : IDisposable
     private volatile int _scanUnreadable;
     private readonly SemaphoreSlim _checkNow = new(0, 1);
     private readonly CancellationTokenSource _cancellation = new();
+    private Task? _worker;
+    private volatile bool _disposed;
     private volatile LibraryState _state = LibraryState.Loading;
 
     public MediaLibrary(AppSettings settings)
@@ -114,7 +116,7 @@ internal sealed class MediaLibrary : IDisposable
     /// </summary>
     public void Start(bool rescan = true)
     {
-        _ = Task.Run(async () =>
+        _worker = Task.Run(async () =>
         {
             try
             {
@@ -210,19 +212,23 @@ internal sealed class MediaLibrary : IDisposable
 
     private void CheckSourcesNow()
     {
+        if (_disposed)
+            return;
         try
         {
             if (_checkNow.CurrentCount == 0)
                 _checkNow.Release();
         }
-        catch (SemaphoreFullException)
+        catch (Exception ex) when (ex is SemaphoreFullException or ObjectDisposedException)
         {
-            // Another thread asked at the same moment.
+            // Another thread asked at the same moment, or we're shutting down.
         }
     }
 
     private void SetSources(IReadOnlyList<SourceFolder> sources, bool scanning)
     {
+        if (_disposed)
+            return;
         Picker.SetOfflineFolders(NotFound(sources));
         _sources = sources;
         // Before the event, so whoever handles it sees a state that goes with these folders.
@@ -238,7 +244,7 @@ internal sealed class MediaLibrary : IDisposable
 
     private void SetState(LibraryState state)
     {
-        if (_state == state)
+        if (_disposed || _state == state)
             return;
         _state = state;
         StateChanged?.Invoke(this, EventArgs.Empty);
@@ -246,7 +252,23 @@ internal sealed class MediaLibrary : IDisposable
 
     public void Dispose()
     {
+        if (_disposed)
+            return;
+        _disposed = true;
         // A cancelled scan still saves its progress (atomically), so stopping here loses nothing.
         _cancellation.Cancel();
+        if (_worker is null)
+        {
+            _cancellation.Dispose();
+            _checkNow.Dispose();
+        }
+        else
+        {
+            _ = _worker.ContinueWith(_ =>
+            {
+                _cancellation.Dispose();
+                _checkNow.Dispose();
+            }, TaskScheduler.Default);
+        }
     }
 }

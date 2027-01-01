@@ -254,11 +254,11 @@ internal sealed class MomentsLayout : ILayoutEngine
                 continue;
             }
             TileRect r = rects[i];
-            FrameworkElement element = BuildTile(image, r.Width, r.Height, out Grid host);
-            Canvas.SetLeft(element, Margin + r.X);
-            Canvas.SetTop(element, Margin + r.Y);
-            layer.Children.Add(element);
-            tiles.Add(new Tile(items[i], element, host));
+            Grid host = TileVisual.Create(image, r.Width, r.Height);
+            Canvas.SetLeft(host, Margin + r.X);
+            Canvas.SetTop(host, Margin + r.Y);
+            layer.Children.Add(host);
+            tiles.Add(new Tile(items[i], host, host));
         }
         if (tiles.Count == 0)
             return null;
@@ -311,20 +311,6 @@ internal sealed class MomentsLayout : ILayoutEngine
             tile.Video = null;
             _services?.Picker.Release(tile.Item);
         }
-    }
-
-    private static FrameworkElement BuildTile(BitmapSource image, double width, double height, out Grid host)
-    {
-        var picture = new Image { Source = image, Stretch = Stretch.UniformToFill, Width = width, Height = height };
-        RenderOptions.SetBitmapScalingMode(picture, BitmapScalingMode.HighQuality);
-        host = new Grid
-        {
-            Width = width,
-            Height = height,
-            Clip = Frozen(new RectangleGeometry(new Rect(0, 0, width, height), 4, 4)),
-        };
-        host.Children.Add(picture);
-        return host;
     }
 
     /// <summary>"Asheville, NC" over "Saturday, June 14, 2014 · 2:10 – 4:45 PM", centered at the bottom.</summary>
@@ -384,7 +370,7 @@ internal sealed class MomentsLayout : ILayoutEngine
         _removed.Add(item.Path);
         if (_current is not { } moment)
             return;
-        Tile? tile = moment.Tiles.FirstOrDefault(t => string.Equals(t.Item.Path, item.Path, StringComparison.OrdinalIgnoreCase));
+        Tile? tile = moment.Tiles.FirstOrDefault(t => MediaItem.SamePath(t.Item, item));
         if (tile is null)
             return;
         moment.Tiles.Remove(tile);
@@ -422,14 +408,8 @@ internal sealed class MomentsLayout : ILayoutEngine
         _cancellation.Dispose();
     }
 
-    private static readonly Brush Backdrop = Frozen(new SolidColorBrush(Color.FromRgb(0x0C, 0x0C, 0x0E)));
-    private static readonly Brush SoftWhite = Frozen(new SolidColorBrush(Color.FromArgb(0xD8, 0xFF, 0xFF, 0xFF)));
-
-    private static T Frozen<T>(T freezable) where T : Freezable
-    {
-        freezable.Freeze();
-        return freezable;
-    }
+    private static readonly Brush Backdrop = WpfHelpers.Freeze(new SolidColorBrush(Color.FromRgb(0x0C, 0x0C, 0x0E)));
+    private static readonly Brush SoftWhite = WpfHelpers.Freeze(new SolidColorBrush(Color.FromArgb(0xD8, 0xFF, 0xFF, 0xFF)));
 
     private sealed record Moment(Canvas Layer, List<Tile> Tiles);
 

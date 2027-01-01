@@ -16,12 +16,11 @@ namespace FamilyScreensaver.Layouts;
 internal sealed class MosaicGridLayout : ILayoutEngine
 {
     private const double Gap = 6;
-    private const double CornerRadius = 4;
     private static readonly TimeSpan TickInterval = TimeSpan.FromMilliseconds(200);
     private static readonly TimeSpan FillStagger = TimeSpan.FromMilliseconds(150);
     private static readonly Duration FadeDuration = new(TimeSpan.FromMilliseconds(1200));
     private static readonly Duration FlipHalfDuration = new(TimeSpan.FromMilliseconds(350));
-    private static readonly Brush TileBackground = Frozen(new SolidColorBrush(Color.FromRgb(0x14, 0x14, 0x16)));
+    private static readonly Brush TileBackground = WpfHelpers.Freeze(new SolidColorBrush(Color.FromRgb(0x14, 0x14, 0x16)));
 
     private readonly Random _random = new();
     private readonly List<Tile> _tiles = new();
@@ -62,7 +61,7 @@ internal sealed class MosaicGridLayout : ILayoutEngine
                 ClipToBounds = true,
                 RenderTransformOrigin = new Point(0.5, 0.5),
                 RenderTransform = new ScaleTransform(1, 1),
-                Clip = Frozen(new RectangleGeometry(new Rect(0, 0, cell.Width, cell.Height), CornerRadius, CornerRadius)),
+                Clip = WpfHelpers.Freeze(new RectangleGeometry(new Rect(0, 0, cell.Width, cell.Height), TileVisual.CornerRadius, TileVisual.CornerRadius)),
             };
             Canvas.SetLeft(host, cell.X);
             Canvas.SetTop(host, cell.Y);
@@ -132,7 +131,7 @@ internal sealed class MosaicGridLayout : ILayoutEngine
     /// <summary>Fades the tile out; the empty cell then fills with a new item (even while paused).</summary>
     public void RemoveItem(MediaItem item)
     {
-        Tile? tile = _tiles.FirstOrDefault(t => t.Current is not null && SamePath(t.Current.Item, item));
+        Tile? tile = _tiles.FirstOrDefault(t => t.Current is not null && MediaItem.SamePath(t.Current.Item, item));
         if (tile is null || tile.CurrentElement is not { } element || tile.Animating)
             return;
 
@@ -152,9 +151,6 @@ internal sealed class MosaicGridLayout : ILayoutEngine
         };
         element.BeginAnimation(UIElement.OpacityProperty, fade);
     }
-
-    private static bool SamePath(MediaItem a, MediaItem b) =>
-        string.Equals(a.Path, b.Path, StringComparison.OrdinalIgnoreCase);
 
     private void OnTick(object? sender, EventArgs e)
     {
@@ -219,12 +215,8 @@ internal sealed class MosaicGridLayout : ILayoutEngine
     private void Show(Tile tile, LoadedMedia media, bool animate, bool flip)
     {
         // The tile's content: the image, a caption on top, and (later) a video player between them.
-        var image = new Grid();
-        var picture = new Image { Source = media.Image, Stretch = Stretch.UniformToFill };
-        RenderOptions.SetBitmapScalingMode(picture, BitmapScalingMode.HighQuality);
-        image.Children.Add(picture);
-        if (_services?.CaptionFor(media.Item, tile.Host.Width, tile.Host.Height) is { } caption)
-            image.Children.Add(caption);
+        Grid image = TileVisual.Create(media.Image, tile.Host.Width, tile.Host.Height,
+            _services?.CaptionFor(media.Item, tile.Host.Width, tile.Host.Height));
 
         // A video that's still waiting for a slot stops here; its poster takes part in the transition.
         _services?.Videos.Release(tile.Video);
@@ -298,12 +290,6 @@ internal sealed class MosaicGridLayout : ILayoutEngine
         // Start a video once its poster is fully in place, so the player sits on top of it.
         if (_running && tile.Current?.Item.Kind == Core.Media.MediaKind.Video && tile.Video is null)
             tile.Video = _services?.Videos.Show(tile.Current.Item, tile.CurrentElement!);
-    }
-
-    private static T Frozen<T>(T freezable) where T : Freezable
-    {
-        freezable.Freeze();
-        return freezable;
     }
 
     private sealed class Tile(Grid host, bool isPortrait)

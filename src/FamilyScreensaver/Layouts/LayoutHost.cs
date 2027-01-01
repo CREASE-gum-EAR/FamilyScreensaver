@@ -17,6 +17,7 @@ internal sealed class LayoutHost : IDisposable
 
     private readonly Panel _panel;
     private readonly LayoutServices _services;
+    private readonly List<(ILayoutEngine Layout, Canvas Canvas)> _retiring = new();
     private Canvas? _currentCanvas;
     private bool _paused;
 
@@ -76,9 +77,13 @@ internal sealed class LayoutHost : IDisposable
         // The old layout stops changing at once (and its videos stop) while it fades out.
         oldLayout.Pause();
         oldCanvas.IsHitTestVisible = false;
+        var retiring = (oldLayout, oldCanvas);
+        _retiring.Add(retiring);
         var fade = new DoubleAnimation(0, TransitionDuration) { EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } };
         fade.Completed += (_, _) =>
         {
+            if (!_retiring.Remove(retiring))
+                return;
             oldLayout.Dispose();
             _panel.Children.Remove(oldCanvas);
         };
@@ -99,6 +104,12 @@ internal sealed class LayoutHost : IDisposable
 
     public void Dispose()
     {
+        foreach ((ILayoutEngine layout, Canvas canvas) in _retiring)
+        {
+            canvas.BeginAnimation(UIElement.OpacityProperty, null);
+            layout.Dispose();
+        }
+        _retiring.Clear();
         Current?.Dispose();
         Current = null;
         _panel.Children.Clear();
