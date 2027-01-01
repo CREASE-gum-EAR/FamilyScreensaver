@@ -114,13 +114,7 @@ public partial class SaverWindow : Window
     }
 
     // The settings window's dark red can't be read on black.
-    private static readonly Brush NotFoundBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xFF, 0x6B, 0x6B)));
-
-    private static Brush Freeze(Brush brush)
-    {
-        brush.Freeze();
-        return brush;
-    }
+    private static readonly Brush NotFoundBrush = WpfHelpers.Freeze(new SolidColorBrush(Color.FromRgb(0xFF, 0x6B, 0x6B)));
 
     /// <summary>A centered message (e.g. no photos found); null hides it.</summary>
     internal void SetStatus(string? text)

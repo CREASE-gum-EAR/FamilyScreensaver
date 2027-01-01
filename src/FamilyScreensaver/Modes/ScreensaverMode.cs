@@ -224,6 +224,7 @@ internal sealed class ScreensaverMode : IDisposable
     private readonly App _app;
     private bool _closing;
     private IntPtr _displayNotification;
+    private HwndSource? _powerSource;
 
     /// <summary>
     /// Asks Windows to say when the monitors turn off (WM_POWERBROADCAST), whoever turned them off, so the
@@ -235,6 +236,7 @@ internal sealed class ScreensaverMode : IDisposable
         IntPtr hwnd = new WindowInteropHelper(_windows[0]).Handle;
         if (HwndSource.FromHwnd(hwnd) is not { } source)
             return;
+        _powerSource = source;
         source.AddHook(OnWindowMessage);
         Guid setting = NativeMethods.GUID_CONSOLE_DISPLAY_STATE;
         _displayNotification = NativeMethods.RegisterPowerSettingNotification(hwnd, ref setting, 0 /* DEVICE_NOTIFY_WINDOW_HANDLE */);
@@ -394,6 +396,8 @@ internal sealed class ScreensaverMode : IDisposable
             NativeMethods.UnregisterPowerSettingNotification(_displayNotification);
             _displayNotification = IntPtr.Zero;
         }
+        _powerSource?.RemoveHook(OnWindowMessage);
+        _powerSource = null;
         _interactive.Dispose();
         _calendar.Dispose();
         foreach (SaverWindow window in _windows)

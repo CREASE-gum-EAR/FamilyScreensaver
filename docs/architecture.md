@@ -22,7 +22,7 @@ The app project depends on Core; Core never depends on the app. Logic that doesn
 3. `ImageLoader` decodes it at the size it will be shown.
 4. A layout places and animates it. Every display style implements `ILayoutEngine`.
 
-Input takes a separate path: `InputController` passes keys and mouse movement to `InputStateMachine` (in Core), and `InteractiveController` carries out the resulting command.
+Input takes a separate path: `InputController` passes keys and mouse movement to `InputStateMachine` (in Core), and `InteractiveController` coordinates the resulting command with `TileSelector` (selection and multi-monitor navigation), `FilterController` (O/L/N/G filters), `DisplayPowerController` (keep-awake and resting videos) and `FullScreenViewer`.
 
 ## The family calendar
 

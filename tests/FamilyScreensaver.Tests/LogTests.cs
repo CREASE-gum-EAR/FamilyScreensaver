@@ -13,6 +13,7 @@ public sealed class LogTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "FamilyScreensaverTests", Guid.NewGuid().ToString("N"));
     private readonly string? _previousPath = Log.FilePath;
+    private readonly long _previousMaxBytes = Log.MaxFileBytes;
 
     public LogTests()
     {
@@ -22,6 +23,7 @@ public sealed class LogTests : IDisposable
     public void Dispose()
     {
         Log.FilePath = _previousPath;
+        Log.MaxFileBytes = _previousMaxBytes;
         try { Directory.Delete(_dir, recursive: true); } catch (DirectoryNotFoundException) { }
     }
 
@@ -49,6 +51,22 @@ public sealed class LogTests : IDisposable
         string tail = Log.ReadTail(maxChars: 50);
         Assert.Equal(50, tail.Length);
         Assert.Contains("last line", tail);
+    }
+
+    [Fact]
+    public void Rotate_MovesLargeFileToOld_AndClearRemovesIt()
+    {
+        Log.MaxFileBytes = 120;
+        Log.Info(new string('x', 200));
+        Log.Info("after rotate");
+
+        string backup = Log.FilePath + ".old";
+        Assert.True(File.Exists(backup));
+        Assert.Contains("after rotate", Log.ReadTail());
+        Assert.DoesNotContain(new string('x', 50), Log.ReadTail());
+
+        Assert.True(Log.Clear());
+        Assert.False(File.Exists(backup));
     }
 
     [Fact]

@@ -91,4 +91,11 @@ public sealed record MediaItem
     /// <summary>Width / height as displayed, or null if the size is unknown.</summary>
     [JsonIgnore]
     public double? AspectRatio => Width > 0 && Height > 0 ? (double)DisplayWidth / DisplayHeight : null;
+
+    /// <summary>True when both items refer to the same file path (case-insensitive).</summary>
+    public static bool SamePath(MediaItem? a, MediaItem? b) =>
+        a is not null && b is not null && string.Equals(a.Path, b.Path, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>True when this item refers to <paramref name="path"/> (case-insensitive).</summary>
+    public bool HasPath(string path) => string.Equals(Path, path, StringComparison.OrdinalIgnoreCase);
 }

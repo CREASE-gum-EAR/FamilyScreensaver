@@ -15,7 +15,7 @@ internal static class Captions
     public const double MinTileWidth = 150;
     public const double MinTileHeight = 110;
 
-    private static readonly Brush Scrim = Frozen(new LinearGradientBrush(
+    private static readonly Brush Scrim = WpfHelpers.Freeze(new LinearGradientBrush(
         new GradientStopCollection
         {
             new GradientStop(Color.FromArgb(0, 0, 0, 0), 0),
@@ -24,8 +24,8 @@ internal static class Captions
         },
         new Point(0, 0), new Point(0, 1)));
 
-    private static readonly Brush DateInk = Frozen(new SolidColorBrush(Color.FromRgb(0xFF, 0xFF, 0xFF)));
-    private static readonly Brush PlaceInk = Frozen(new SolidColorBrush(Color.FromArgb(0xE0, 0xFF, 0xFF, 0xFF)));
+    private static readonly Brush DateInk = WpfHelpers.Freeze(new SolidColorBrush(Color.FromRgb(0xFF, 0xFF, 0xFF)));
+    private static readonly Brush PlaceInk = WpfHelpers.Freeze(new SolidColorBrush(Color.FromArgb(0xE0, 0xFF, 0xFF, 0xFF)));
 
     /// <summary>The caption font when none is chosen in settings.</summary>
     public static readonly FontFamily DefaultFont = new("Arial");
@@ -92,11 +92,5 @@ internal static class Captions
         if (!Fonts.TryGetValue(name, out FontFamily? font))
             Fonts[name] = font = new FontFamily(name); // a font that isn't installed falls back to the default
         return font;
-    }
-
-    private static T Frozen<T>(T freezable) where T : Freezable
-    {
-        freezable.Freeze();
-        return freezable;
     }
 }

@@ -19,7 +19,6 @@ namespace FamilyScreensaver.Layouts;
 internal sealed class CollageWallLayout : ILayoutEngine
 {
     private const double Gap = 6;
-    private const double CornerRadius = 4;
     private const double RebaseThreshold = 100_000;
     private const double HistoryScreens = 1.0;
     private static readonly TimeSpan MaxStartDelay = TimeSpan.FromSeconds(10);
@@ -233,17 +232,7 @@ internal sealed class CollageWallLayout : ILayoutEngine
         double height = _model.LaneHeight;
         double x = _model.Place(lane, width);
 
-        var image = new Image { Source = media.Image, Stretch = Stretch.UniformToFill, Width = width, Height = height };
-        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
-        var element = new Grid
-        {
-            Width = width,
-            Height = height,
-            Clip = Frozen(new RectangleGeometry(new Rect(0, 0, width, height), CornerRadius, CornerRadius)),
-        };
-        element.Children.Add(image);
-        if (_services!.CaptionFor(media.Item, width, height) is { } caption)
-            element.Children.Add(caption);
+        Grid element = TileVisual.Create(media.Item, media.Image, width, height, _services!);
         Canvas.SetLeft(element, x);
         Canvas.SetTop(element, _model.LaneTop(lane));
         _content.Children.Add(element);
@@ -299,12 +288,6 @@ internal sealed class CollageWallLayout : ILayoutEngine
         _scroll.X = -_model.Offset;
     }
 
-    private static T Frozen<T>(T freezable) where T : Freezable
-    {
-        freezable.Freeze();
-        return freezable;
-    }
-
     public bool Scrub(double screens)
     {
         if (_model is null)
@@ -317,7 +300,7 @@ internal sealed class CollageWallLayout : ILayoutEngine
 
     public void RemoveItem(MediaItem item)
     {
-        WallTile? tile = _tiles.FirstOrDefault(t => string.Equals(t.Media.Item.Path, item.Path, StringComparison.OrdinalIgnoreCase));
+        WallTile? tile = _tiles.FirstOrDefault(t => MediaItem.SamePath(t.Media.Item, item));
         if (tile is null || tile.Removing)
             return;
 

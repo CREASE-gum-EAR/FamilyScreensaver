@@ -43,7 +43,9 @@ public sealed class CalendarFeeds
         _updated = new DateTime?[sources.Count];
     }
 
-    public CalendarSnapshot Snapshot { get; private set; } = CalendarSnapshot.Empty;
+    private CalendarSnapshot _snapshot = CalendarSnapshot.Empty;
+
+    public CalendarSnapshot Snapshot => Volatile.Read(ref _snapshot);
 
     /// <summary>Raised (on a background thread) when <see cref="Snapshot"/> is replaced.</summary>
     public event EventHandler? Changed;
@@ -152,9 +154,9 @@ public sealed class CalendarFeeds
 
     private void Publish()
     {
-        Snapshot = new CalendarSnapshot(
+        Volatile.Write(ref _snapshot, new CalendarSnapshot(
             _items.SelectMany((list, order) => list.Select(i => i with { Order = order })).OrderBy(i => i.Start).ThenBy(i => i.Order).ThenByDescending(i => i.End).ToArray(),
-            _sources.Select((s, i) => new CalendarStatus(s.Name, _updated[i], _problems[i])).ToArray());
+            _sources.Select((s, i) => new CalendarStatus(s.Name, _updated[i], _problems[i])).ToArray()));
         Changed?.Invoke(this, EventArgs.Empty);
     }
 }

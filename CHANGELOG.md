@@ -4,6 +4,18 @@ What changed in each version, newest first. Work that hasn't been released yet g
 
 ## Unreleased
 
+### Fixed
+
+- Pasting coordinates in Settings › Places when the town name data failed to load no longer crashes Settings.
+- The log file now rotates to `log.txt.old` past 5 MB instead of growing without bound, and viewing the log reads only the end of the file.
+- Videos that fail immediately when opening are now skipped for the rest of the session, matching playback failures.
+- Switching display styles quickly and exiting mid-fade now disposes fading-out layouts immediately.
+- Fixed an edge case where silencing audio could leave a background video tile unmuted.
+
+### Changed
+
+- Large library scans now update the live index incrementally instead of rebuilding and re-sorting the full list every few seconds.
+
 ## 2026-12-31 Reconnecting Folders
 
 ### Fixed

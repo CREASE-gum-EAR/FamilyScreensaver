@@ -296,6 +296,7 @@ internal sealed class VideoTileController : IDisposable
         {
             _failedCount++;
             Log.Warn($"Could not play '{tile.Item.Path}': {ex.GetType().Name}: {ex.Message}");
+            _picker.MarkUnavailable(tile.Item);
             EndClip(tile);
         }
     }

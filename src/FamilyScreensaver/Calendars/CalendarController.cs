@@ -30,6 +30,7 @@ internal sealed class CalendarController : IDisposable
     private readonly Dictionary<SaverWindow, CalendarView> _views = new();
     private readonly DispatcherTimer _timer;
     private readonly CancellationTokenSource _stop = new();
+    private bool _disposed;
 
     private int _pageOffset;
     private int _agendaOffset;
@@ -56,7 +57,11 @@ internal sealed class CalendarController : IDisposable
             _views[window] = view;
         }
 
-        _feeds.Changed += (_, _) => _timer!.Dispatcher.BeginInvoke(Draw);
+        _feeds.Changed += (_, _) =>
+        {
+            if (!_disposed)
+                _timer!.Dispatcher.BeginInvoke(Draw);
+        };
         _input.ModeChanged += (_, _) =>
         {
             if (_input.Mode != SaverMode.Interactive)
@@ -310,7 +315,11 @@ internal sealed class CalendarController : IDisposable
 
     public void Dispose()
     {
+        if (_disposed)
+            return;
+        _disposed = true;
         _timer.Stop();
         _stop.Cancel();
+        _stop.Dispose();
     }
 }

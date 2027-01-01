@@ -12,8 +12,9 @@ TestResults/
 *.user
 *.suo
 
-# Claude Code's personal settings
+# Claude Code's personal settings and temporary worktrees
 .claude/settings.local.json
+.claude/worktrees/
 CLAUDE.local.md
 
 # Windows

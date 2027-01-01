@@ -17,7 +17,6 @@ namespace FamilyScreensaver.Layouts;
 /// </summary>
 internal sealed class PhotoStackLayout : ILayoutEngine
 {
-    private const double CornerRadius = 4;
     private static readonly Duration DropDuration = new(TimeSpan.FromMilliseconds(750));
     private static readonly Duration RemoveDuration = new(TimeSpan.FromMilliseconds(1100));
 
@@ -25,6 +24,7 @@ internal sealed class PhotoStackLayout : ILayoutEngine
     private readonly List<Photo> _pile = new();
     private readonly List<(double X, double Y)> _recentCenters = new();
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Background);
+    private DispatcherTimer? _firstTimer;
     private Canvas? _canvas;
     private LayoutServices? _services;
     private DecodeAheadQueue? _queue;
@@ -64,11 +64,17 @@ internal sealed class PhotoStackLayout : ILayoutEngine
         _queue.Start();
         _timer.Start();
         // Get the first photo down quickly instead of waiting a whole interval.
-        DispatcherTimer first = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(300) };
+        _firstTimer?.Stop();
+        var first = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(300) };
+        _firstTimer = first;
         first.Tick += (_, _) =>
         {
             if (TryDrop() || _queue is null)
+            {
                 first.Stop();
+                if (_firstTimer == first)
+                    _firstTimer = null;
+            }
         };
         first.Start();
     }
@@ -79,6 +85,8 @@ internal sealed class PhotoStackLayout : ILayoutEngine
 
     public void Stop()
     {
+        _firstTimer?.Stop();
+        _firstTimer = null;
         _timer.Stop();
         _queue?.Dispose();
         _queue = null;
@@ -145,7 +153,7 @@ internal sealed class PhotoStackLayout : ILayoutEngine
 
     public void RemoveItem(MediaItem item)
     {
-        int index = _pile.FindIndex(p => string.Equals(p.Media.Item.Path, item.Path, StringComparison.OrdinalIgnoreCase));
+        int index = _pile.FindIndex(p => MediaItem.SamePath(p.Media.Item, item));
         if (index >= 0)
             RemoveAt(index);
     }
@@ -170,23 +178,13 @@ internal sealed class PhotoStackLayout : ILayoutEngine
     /// <summary>The photo with its caption on it (like the other styles), and a shadow under it.</summary>
     private FrameworkElement BuildPhoto(LoadedMedia media, double width, double height, out Grid photoHost)
     {
-        var picture = new Image { Source = media.Image, Stretch = Stretch.UniformToFill, Width = width, Height = height };
-        RenderOptions.SetBitmapScalingMode(picture, BitmapScalingMode.HighQuality);
-        photoHost = new Grid
-        {
-            Width = width,
-            Height = height,
-            Clip = Frozen(new RectangleGeometry(new Rect(0, 0, width, height), CornerRadius, CornerRadius)),
-        };
-        photoHost.Children.Add(picture);
-        if (_services!.CaptionFor(media.Item, width, height) is { } caption)
-            photoHost.Children.Add(caption);
+        photoHost = TileVisual.Create(media.Item, media.Image, width, height, _services!);
 
         return new Border
         {
             Width = width,
             Height = height,
-            CornerRadius = new CornerRadius(CornerRadius),
+            CornerRadius = new CornerRadius(TileVisual.CornerRadius),
             Child = photoHost,
             Effect = Shadow,
             // Rasterize once (photo + caption + shadow); after that, moving and rotating it is cheap.
@@ -196,7 +194,7 @@ internal sealed class PhotoStackLayout : ILayoutEngine
     }
 
     /// <summary>A soft charcoal backdrop, lighter in the middle.</summary>
-    private static readonly Brush Backdrop = Frozen(new RadialGradientBrush(Color.FromRgb(0x2A, 0x2A, 0x2E), Color.FromRgb(0x0C, 0x0C, 0x0E))
+    private static readonly Brush Backdrop = WpfHelpers.Freeze(new RadialGradientBrush(Color.FromRgb(0x2A, 0x2A, 0x2E), Color.FromRgb(0x0C, 0x0C, 0x0E))
     {
         GradientOrigin = new Point(0.5, 0.45),
         Center = new Point(0.5, 0.45),
@@ -204,7 +202,7 @@ internal sealed class PhotoStackLayout : ILayoutEngine
         RadiusY = 0.8,
     });
 
-    private static readonly DropShadowEffect Shadow = Frozen(new DropShadowEffect
+    private static readonly DropShadowEffect Shadow = WpfHelpers.Freeze(new DropShadowEffect
     {
         BlurRadius = 18,
         ShadowDepth = 6,
@@ -212,12 +210,6 @@ internal sealed class PhotoStackLayout : ILayoutEngine
         Opacity = 0.6,
         Color = Colors.Black,
     });
-
-    private static T Frozen<T>(T freezable) where T : Freezable
-    {
-        freezable.Freeze();
-        return freezable;
-    }
 
     private sealed record Photo(LoadedMedia Media, FrameworkElement Element, VideoTile? Video);
 }
